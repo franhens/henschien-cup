@@ -31,10 +31,9 @@ const top = (t) => `<header class="top">${homeLink}<h1 class="title">${t}</h1></
 
 /* ---------- Portada ---------- */
 function cover(s) {
-  const when = { setup: 'Domingo 27 de diciembre, Miramar Links', live: 'En juego en Miramar Links', done: 'Resultado final' }[s.phase];
   return `<main class="cover">
   ${me.role ? `<div class="session"><span>Entraste como <b>${me.role === 'admin' ? 'admin' : `marker de la línea ${me.line}`}</b></span><button data-do="logout">${I.out}Salir</button></div>` : ''}
-  <header><h1>Henschien <span>Cup</span></h1><p>${when}</p></header>
+  <header><h1>Henschien <span>Cup</span></h1><p>1ra Edición - Miramar Links<b>2026</b></p></header>
   <div class="doors">${offline()}<a class="btn go" href="#/medal">Ver leaderboard</a><a class="btn" href="#/marker">Marker</a><a class="btn primary" href="#/admin">Admin</a></div></main>`;
 }
 
