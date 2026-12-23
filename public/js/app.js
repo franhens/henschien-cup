@@ -13,7 +13,7 @@ const linesOf = (s) => [...new Set(s.players.map((p) => p.line))].sort((a, b) =>
 const ui = { mode: 'net', hole: null, holeKey: '', line: 0 };
 const canScore = (line) => me.role === 'admin' || (me.role === 'score' && me.line === line);
 const LINES = [1, 2, 3];
-const TABS = [['medal', 'Medal'], ['equipos', 'Equipos'], ['lineas', 'Líneas'], ['premios', 'Premios']];
+const TABS = [['medal', 'Medal'], ['equipos', 'Equipos'], ['lineas', 'Scores'], ['premios', 'Trofeos']];
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const I = {
