@@ -3,7 +3,7 @@ import { handle, ApiError } from '../lib/core.mjs';
 import { pgStore } from '../lib/store.mjs';
 
 let store;
-const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 
 export default async (req) => {
   try {
