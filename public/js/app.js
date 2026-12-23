@@ -20,6 +20,7 @@ const I = {
   home: icon('<path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8"/>'), list: icon('<path d="M4 6h3M4 12h3M4 18h3M11 6h9M11 12h9M11 18h9"/>'),
   ok: icon('<path d="m4.5 12.5 5 5 10-11"/>'), up: icon('<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>'),
   off: icon('<path d="M4 4l16 16M4.5 9.5A12 12 0 0 1 8 7.4M12 6.5a12 12 0 0 1 7.5 3M8 13.6a6 6 0 0 1 2.6-1.4M12 18h.01"/>'),
+  out: icon('<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>'),
   pen: icon('<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>'),
 };
 const homeLink = `<a href="#/" aria-label="Inicio">${I.home}</a>`;
@@ -28,9 +29,10 @@ const top = (t) => `<header class="top">${homeLink}<h1 class="title">${t}</h1></
 /* ---------- Portada ---------- */
 function cover(s) {
   const when = { setup: 'Domingo 27 de diciembre, Miramar Links', live: 'En juego en Miramar Links', done: 'Resultado final' }[s.phase];
-  return `<header class="hero"><h1>Henschien <span>Cup</span></h1><p>${when}</p></header>${offline()}
-  <main class="doors"><a class="btn go" href="#/medal">Ver leaderboard</a><a class="btn" href="#/marker">Marker</a><a class="btn" href="#/admin">Admin</a></main>
-  ${me.role ? `<p class="note session">Entraste como ${me.role === 'admin' ? 'admin' : `marker de la línea ${me.line}`}. <button data-do="logout">Salir</button></p>` : ''}`;
+  return `<main class="cover">
+  ${me.role ? `<div class="session"><span>Entraste como <b>${me.role === 'admin' ? 'admin' : `marker de la línea ${me.line}`}</b></span><button data-do="logout">${I.out}Salir</button></div>` : ''}
+  <header><h1>Henschien <span>Cup</span></h1><p>${when}</p></header>
+  <div class="doors">${offline()}<a class="btn go" href="#/medal">Ver leaderboard</a><a class="btn" href="#/marker">Marker</a><a class="btn primary" href="#/admin">Admin</a></div></main>`;
 }
 
 /* ---------- Leaderboard ---------- */

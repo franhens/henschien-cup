@@ -20,12 +20,18 @@ a{color:var(--navy)}
 .warn{background:var(--ice);color:var(--navy);font-weight:500}.pad .note.warn{padding:12px}
 .small{font-size:15px;color:var(--soft)}
 
-/* Portada */
-.hero{position:relative;overflow:hidden;height:max(300px,92vw);background:#1c3a12 url(/img/clubhouse.jpg) 50% 0/100% auto no-repeat;color:#fff;text-align:center;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:20px}
-.hero h1{font:800 clamp(36px,11.5vw,50px)/1 var(--font);text-transform:uppercase;letter-spacing:-.01em}
-.hero h1 span{display:block;font-size:22px;font-weight:700;letter-spacing:.3em;margin:6px -.3em 0 0}
-.hero p{margin-top:10px;font-weight:500}
-@media(min-width:480px){.hero{height:500px}}
+/* Portada: la foto ocupa toda la pantalla */
+.cover{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;color:#fff;background:#1c3a12 url(/img/clubhouse.jpg) 46% 0/cover no-repeat}
+.cover>*{width:100%;max-width:560px}
+.cover header{margin-top:max(43dvh,230px);text-align:center;padding:0 18px}
+.session+header{margin-top:calc(max(43dvh,230px) - 60px - env(safe-area-inset-top))}
+.cover h1{font:800 clamp(36px,11.5vw,50px)/1 var(--font);text-transform:uppercase;letter-spacing:-.01em}
+.cover h1 span{display:block;font-size:22px;font-weight:700;letter-spacing:.3em;margin:6px 0 0;padding-left:.3em}
+.cover header p{margin-top:12px;font-weight:500}
+.session{display:flex;justify-content:space-between;align-items:center;gap:12px;height:calc(60px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 14px 0 18px;font-size:15px}
+.session button{display:flex;align-items:center;gap:7px;height:40px;padding:0 16px 0 13px;border-radius:20px;background:#fff;color:var(--navy);font-weight:700}
+.session svg{width:18px;height:18px}
+@media(min-width:700px) and (min-height:560px){.cover{background-color:var(--navy);background-position:50% 0;background-size:auto 100%}.cover>*{max-width:56dvh}.cover h1{font-size:min(50px,6.4dvh)}}
 
 .tabs{display:grid;grid-template-columns:46px 1fr 1.1fr 1fr 1.15fr;background:var(--navy);position:sticky;top:0;z-index:2;padding-top:env(safe-area-inset-top)}
 .tabs a{height:58px;display:grid;place-items:center;text-decoration:none;color:#fff;font-weight:700;font-size:15px;border-block:5px solid transparent}
@@ -39,8 +45,9 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .seg button{flex:1;height:44px;text-align:center;font-weight:600}
 .seg [aria-pressed=true]{background:var(--navy);color:#fff}
 
-.doors{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:24px 18px 8px}
-.doors .btn{margin:0;min-height:58px}.doors .go{grid-column:1/-1;min-height:64px;font-size:18px}
+.doors{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:auto;padding:28px 18px calc(28px + env(safe-area-inset-bottom))}
+.doors .btn{margin:0;min-height:58px;border:0}.doors .go{grid-column:1/-1;min-height:64px;font-size:18px}
+.doors .note{grid-column:1/-1;border-radius:14px}
 .lineup{padding-top:0}
 
 /* Tablero */
@@ -138,8 +145,6 @@ fieldset{margin:16px 0}
 .pick{display:block;text-decoration:none;width:100%;padding:14px 16px;margin-bottom:10px;border:2px solid var(--navy)}
 .pick b{display:block;font:800 20px/1.35 var(--font)}.pick span{color:var(--soft)}
 .back{display:inline-block;padding:14px 0}
-.session button{text-decoration:underline;color:var(--navy);min-height:44px;padding:0 6px}
-.pad+.session{padding-top:0}
 .pad h2+p{margin:6px 0 4px}
 
 /* Tarjetas por línea */
