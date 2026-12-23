@@ -71,7 +71,7 @@ function lineBoard(s, c) {
   const half = ui.half ?? (Object.values(open).every((h) => h === 0 || h > 9) ? 1 : 0);
   const from = half * 9; const total = (k, hs) => hs.reduce((x, h) => x + (h[k] || 0), 0);
   return `<div class="seg" role="group" aria-label="Hoyos">
-    <button data-do="half" data-v="0" aria-pressed="${!half}">Ida, 1 a 9</button><button data-do="half" data-v="1" aria-pressed="${!!half}">Vuelta, 10 a 18</button></div>
+    <button data-do="half" data-v="0" aria-pressed="${!half}">Ida</button><button data-do="half" data-v="1" aria-pressed="${!!half}">Vuelta</button></div>
   ${linesOf(s).map((l) => {
     const ms = c.stats.filter((x) => x.p.line === l); const pars = s.course.par.slice(from, from + 9);
     const where = !open[l] ? 'Terminó' : ms.some((m) => m.played) ? `Hoyo ${open[l]}` : 'Sin salir';
