@@ -29,16 +29,16 @@ test('equipos: 6 y 6 o 5 y 5 suma directa, 6 y 5 con equivalente, bonus después
   assert.deepEqual(compute(par({ azul: 5, rojo: 5 })).teams.map((t) => t.total), [90, 90]);
   const s = par({ azul: 6, rojo: 5 });
   assert.deepEqual(compute(s).teams.map((t) => Math.round(t.total)), [108, 108]);
-  s.ld = { 3: { p: 'p11', t: 1 } };
+  s.ld = { 1: { p: 'p11', t: 1 } };
   const [first] = compute(s).teams;
   assert.equal(first.id, 'rojo'); assert.equal(first.raw, 90); assert.equal(Math.round(first.total), 110);
 });
 test('long drive: gana la última línea; best approach: la menor distancia', () => {
   const s = mk({ azul: 5, rojo: 5 });
-  s.ld = { 1: { p: 'p1', t: 10 }, 2: { p: 'p6', t: 20 }, 3: { p: null, t: 30 } };
-  s.ba = { 1: { p: 'p1', cm: 420, t: 10 }, 2: { p: 'p6', cm: 385, t: 20 } };
+  s.ld = { 1: { p: 'p1', t: 10 }, 2: { p: 'p7', t: 20 }, 3: { p: null, t: 30 } };
+  s.ba = { 1: { p: 'p1', cm: 420, t: 10 }, 2: { p: 'p7', cm: 385, t: 20 } };
   const c = compute(s);
-  assert.equal(c.ld.player.id, 'p6'); assert.equal(c.ba.player.id, 'p6'); assert.equal(c.ld.firm, false);
+  assert.equal(c.ld.player.id, 'p7'); assert.equal(c.ba.player.id, 'p7'); assert.equal(c.ld.firm, false);
   assert.equal(c.teams.find((t) => t.id === 'rojo').total, 4);
 });
 test('medal y mejor gross no se repiten; el incompleto no gana al cierre', () => {

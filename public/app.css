@@ -148,6 +148,6 @@ fieldset{margin:16px 0}
 .birdie,.eagle{border:2px solid var(--red);border-radius:50%;color:var(--red)}.eagle{background:var(--red);color:#fff}
 .bogey,.double{border:2px solid var(--navy)}.double{background:var(--navy);color:#fff}
 .edit input{height:44px!important;margin:3px auto!important;width:84px!important;text-align:center}
-#toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-90px);background:var(--navy);color:#fff;padding:12px 20px;font-weight:600;z-index:20;transition:transform .2s;visibility:hidden}
+#toast{position:fixed;width:max-content;max-width:90vw;left:50%;top:18px;transform:translate(-50%,-90px);background:var(--navy);color:#fff;padding:12px 20px;font-weight:600;z-index:20;transition:transform .2s;visibility:hidden}
 #toast.on{transform:translate(-50%,0);visibility:visible}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
