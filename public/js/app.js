@@ -10,38 +10,47 @@ const thru = (s) => (s.complete ? 'Terminó' : s.played ? `${s.played} hoyo${s.p
 const hcpText = (h) => (h < 0 ? `+${-h}` : h);
 const linesOf = (s) => [...new Set(s.players.map((p) => p.line))].sort((a, b) => a - b);
 
-const ui = { tab: 'medal', mode: 'net', hole: null, holeKey: '', line: 0 };
+const ui = { mode: 'net', hole: null, holeKey: '', line: 0 };
 try { ui.line = +localStorage.getItem('hc-line') || 0; } catch { /* sin almacenamiento */ }
 const setLine = (l) => { ui.line = l; try { localStorage.setItem('hc-line', l); } catch { /* sin almacenamiento */ } };
 const canScore = () => me.role === 'admin' || me.role === 'score';
-const ROLE = { admin: 'organizador', score: 'anotador', view: 'veedor' };
+const TABS = [['medal', 'Medal'], ['equipos', 'Equipos'], ['lineas', 'Líneas'], ['premios', 'Premios']];
+
+/* ---------- Portada: lo único que lleva la foto ---------- */
+function cover(s) {
+  const c = compute(s); const ls = linesOf(s).length;
+  const when = { setup: 'Domingo 27 de diciembre, Miramar Links', live: 'En juego en Miramar Links', done: 'Resultado final' }[s.phase];
+  const [a, b] = c.teams; const d = a && b ? a.total - b.total : 0;
+  const now = {
+    medal: c.anyScore && c.medalLead[0] ? `${names(c.medalLead.slice(0, 1))} ${rel(c.medalLead[0].netRel)}` : '',
+    equipos: !c.anyScore || !b ? '' : c.teamLead.length > 1 || Math.abs(d) < 1e-9 ? 'Empatados' : `${TEAM_NAME[a.id]} por ${num(d)}`,
+    lineas: ls ? `${ls} línea${ls > 1 ? 's' : ''}, ${s.players.length} jugadores` : '',
+    premios: '',
+  };
+  return `<header class="hero"><h1>Henschien <span>Cup</span></h1><p>${when}</p></header>${offline()}
+  <nav class="menu" aria-label="Resultados">${TABS.map(([k, t]) => `<a href="#/${k}"><b>${t}</b><span>${now[k]}</span><i aria-hidden="true">›</i></a>`).join('')}</nav>
+  <div class="doors"><a class="btn primary" href="#/marker">Marker</a><a class="btn" href="#/admin">Admin</a></div>`;
+}
 
 /* ---------- Tablero ---------- */
-function hero(s) {
-  const st = { setup: 'Domingo 27 de diciembre, Miramar Links', live: 'En juego en Miramar Links', done: 'Resultado final' }[s.phase];
-  return `<header class="hero"><h1>Henschien <span>Cup</span></h1><p class="${s.phase}">${st}</p></header>`;
-}
 const nav = (on) => {
-  const links = [['home', '#/', 'Tablero'], ...(canScore() ? [['score', '#/anotar', 'Anotar']] : []), ...(me.role === 'admin' ? [['admin', '#/organizador', 'Organizar']] : [])];
-  return `<p class="note session">Entraste como ${ROLE[me.role]}. <button data-do="logout">Salir</button></p>
-  ${links.length > 1 ? `<nav class="nav" aria-label="Principal">${links.map(([k, h, t]) => `<a href="${h}" ${on === k ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>` : ''}`;
+  const links = [['cover', '#/', 'Inicio'], ['board', '#/medal', 'Tablero'], ...(canScore() ? [['marker', '#/marker', 'Marker']] : []), ...(me.role === 'admin' ? [['admin', '#/admin', 'Admin']] : [])];
+  return `${me.role ? `<p class="note session">Entraste como ${me.role === 'admin' ? 'admin' : 'marker'}. <button data-do="logout">Salir</button></p>` : ''}
+  <nav class="nav" aria-label="Principal">${links.map(([k, h, t]) => `<a href="${h}" ${on === k ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 };
 const offline = () => (db.online ? '' : `<p class="note warn">Sin conexión. Estás viendo los últimos datos que llegaron a este teléfono.</p>`);
 
-function home(s) {
+function board(s, tab) {
   const c = compute(s);
-  if (s.phase === 'setup') return hero(s) + offline() + lineup(s) + nav('home');
-  const tabs = [['medal', 'Medal'], ['teams', 'Equipos'], ['lines', 'Líneas'], ['prizes', 'Premios']];
-  const body = { medal: medalBoard, teams: teamBoard, lines: lineBoard, prizes: prizeBoard }[ui.tab](s, c);
-  return `${hero(s)}${offline()}
-  <div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${ui.tab === k}" data-do="tab" data-v="${k}">${t}</button>`).join('')}</div>
-  <main>${body}</main>${nav('home')}`;
+  const body = !s.players.length ? '<div class="pad"><h2>Todavía no hay jugadores</h2><p>Cuando el admin arme las líneas, van a aparecer acá.</p></div>'
+    : { medal: medalBoard, equipos: teamBoard, lineas: s.phase === 'setup' ? lineup : lineBoard, premios: prizeBoard }[tab](s, c);
+  return `<nav class="tabs" aria-label="Resultados">${TABS.map(([k, t]) => `<a href="#/${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+  ${offline()}<main>${body}</main>${nav('board')}`;
 }
 
 function lineup(s) {
-  if (!s.players.length) return `<main class="pad"><h2>Todavía no hay jugadores</h2><p>Cuando el organizador arme las líneas, van a aparecer acá. El tablero en vivo arranca con la partida.</p></main>`;
-  return `<main class="pad"><h2>Las líneas</h2>${linesOf(s).map((l) => `<section class="line"><h3>Línea ${l}</h3><ul class="plain">
-    ${s.players.filter((p) => p.line === l).map((p) => `<li>${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span></li>`).join('')}</ul></section>`).join('')}</main>`;
+  return `<div class="pad lineup">${linesOf(s).map((l) => `<section class="line"><h3>Línea ${l}</h3><ul class="plain">
+    ${s.players.filter((p) => p.line === l).map((p) => `<li>${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span></li>`).join('')}</ul></section>`).join('')}</div>`;
 }
 
 function lineBoard(s, c) {
@@ -113,8 +122,7 @@ function prizeBoard(s, c) {
     [`Long drive, hoyo ${HOLE_LD}`, c.ld.player && esc(c.ld.player.name), c.ld.player && `${BONUS} puntos para ${TEAM_NAME[c.ld.player.team]}`, c.ld.firm],
     [`Best approach, hoyo ${HOLE_BA}`, c.ba.player && esc(c.ba.player.name), c.ba.player && `${meters(c.ba.cm)}, ${BONUS} puntos para ${TEAM_NAME[c.ba.player.team]}`, c.ba.firm],
   ];
-  return `<ul class="prizes plain">${rows.map(([t, who, d, firm]) => `<li class="${firm && who ? 'firm' : ''}"><h2>${t}</h2><p class="big">${who || (firm ? 'Desierto' : none)}</p>${who ? `<p>${d}</p><span class="tag">${state(firm)}</span>` : ''}</li>`).join('')}</ul>
-  <p class="note">Quien gana la medal no se lleva también el mejor gross: pasa al siguiente. Los empates se definen por los últimos 9, 6, 3 y el hoyo 18.</p>`;
+  return `<ul class="prizes plain">${rows.map(([t, who, d, firm]) => `<li class="${firm && who ? 'firm' : ''}"><h2>${t}</h2><p class="big">${who || (firm ? 'Desierto' : none)}</p>${who ? `<p>${d}</p><span class="tag">${state(firm)}</span>` : ''}</li>`).join('')}</ul>`;
 }
 
 const mark = (d) => (d <= -2 ? 'eagle' : d === -1 ? 'birdie' : d === 1 ? 'bogey' : d >= 2 ? 'double' : '');
@@ -133,15 +141,15 @@ function cardSheet(id) {
 
 /* ---------- Anotar ---------- */
 function pickLine(s) {
-  return `<main class="pad top"><h1 class="serif">Anotar</h1>${s.players.length ? `<p>¿Qué línea vas a anotar? Este teléfono la recuerda.</p>
-  ${linesOf(s).map((l) => `<button class="pick" data-do="line" data-v="${l}"><b>Línea ${l}</b><span>${s.players.filter((p) => p.line === l).map((p) => esc(p.name)).join(', ')}</span></button>`).join('')}` : '<p>Todavía no hay líneas armadas. Cuando el organizador cargue los jugadores, vas a poder elegir la tuya acá.</p>'}</main>${nav('score')}`;
+  return `<main class="pad top"><h1 class="serif">Marker</h1>${s.players.length ? `<p>¿Qué línea vas a anotar? Este teléfono la recuerda.</p>
+  ${linesOf(s).map((l) => `<button class="pick" data-do="line" data-v="${l}"><b>Línea ${l}</b><span>${s.players.filter((p) => p.line === l).map((p) => esc(p.name)).join(', ')}</span></button>`).join('')}` : '<p>Todavía no hay líneas armadas. Cuando el admin cargue los jugadores, vas a poder elegir la tuya acá.</p>'}</main>${nav('marker')}`;
 }
 
 function scoring(s, line) {
   const ps = s.players.filter((p) => p.line === line);
-  const wrap = (x) => `<div class="bar"><a href="#/">Tablero</a><button data-do="line" data-v="0">Línea ${line} <u>Cambiar</u></button>${syncTag()}</div>${x}`;
-  if (s.phase === 'setup') return wrap(`<main class="pad"><h2>La partida todavía no empezó</h2><p>Dejá esta pantalla abierta: cuando el organizador toque “Comenzar”, vas a poder anotar acá.</p><ul class="plain line">${ps.map((p) => `<li>${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span></li>`).join('')}</ul></main>`);
-  if (!ps.length) return wrap('<main class="pad"><h2>Esta línea no tiene jugadores</h2><p>El organizador los puede sumar desde Organizar.</p></main>');
+  const wrap = (x) => `<div class="bar"><a href="#/medal">Tablero</a><button data-do="line" data-v="0">Línea ${line} <u>Cambiar</u></button>${syncTag()}</div>${x}`;
+  if (s.phase === 'setup') return wrap(`<main class="pad"><h2>La partida todavía no empezó</h2><p>Dejá esta pantalla abierta: cuando el admin toque “Comenzar”, vas a poder anotar acá.</p><ul class="plain line">${ps.map((p) => `<li>${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span></li>`).join('')}</ul></main>`);
+  if (!ps.length) return wrap('<main class="pad"><h2>Esta línea no tiene jugadores</h2><p>El admin los puede sumar.</p></main>');
   const full = (h) => ps.every((p) => s.scores[p.id][h - 1]);
   const key = `${s.gid}/${line}`;
   if (ui.holeKey !== key || !ui.hole) {
@@ -154,11 +162,11 @@ function scoring(s, line) {
   <div class="holehead"><button data-do="hole" data-v="${h === 1 ? 18 : h - 1}" aria-label="Hoyo anterior">‹</button>
     <div><h1>Hoyo ${h}</h1><p>Par ${par[h - 1]}, handicap ${si[h - 1]}</p></div>
     <button data-do="hole" data-v="${h === 18 ? 1 : h + 1}" aria-label="Hoyo siguiente">›</button></div>
-  ${db.error ? `<p class="note warn">${esc(db.error)}</p>` : ''}${locked ? '<p class="note warn">La partida terminó. Para corregir algo, hablá con el organizador.</p>' : ''}
+  ${db.error ? `<p class="note warn">${esc(db.error)}</p>` : ''}${locked ? '<p class="note warn">La partida terminó. Para corregir algo, hablá con el admin.</p>' : ''}
   <ul class="plain entry">${ps.map((p) => {
     const g = s.scores[p.id][h - 1]; const st = strokes(p.hcp, si[h - 1]); const x = c.stats.find((q) => q.p.id === p.id); const ho = x.holes[h - 1];
-    return `<li><button data-do="pad" data-v="${p.id}" ${locked ? 'disabled' : ''}><span class="who"><b>${esc(p.name)}</b><small>${chip(p.team)}${st > 0 ? `Recibe ${st}` : st < 0 ? `Devuelve ${-st}` : 'No recibe'}, neto ${x.played ? rel(x.netRel) : 'E'}</small></span>
-    <span class="res">${g ? `Neto ${ho.net}<br>${ho.pts > 0 ? '+' : ''}${num(ho.pts)} pt${Math.abs(ho.pts) === 1 ? '' : 's'}` : ''}</span><span class="box ${g ? '' : 'empty'}">${g || 'Anotar'}</span></button></li>`;
+    return `<li><button data-do="pad" data-v="${p.id}" aria-label="${g ? `Cambiar el score de ${esc(p.name)}: ${g}` : `Anotar a ${esc(p.name)}, recibe ${st}`}" ${locked ? 'disabled' : ''}><span class="who"><b>${esc(p.name)}</b><small>${chip(p.team)}${st > 0 ? `Recibe ${st}` : st < 0 ? `Devuelve ${-st}` : 'No recibe'}, neto ${x.played ? rel(x.netRel) : 'E'}</small></span>
+    <span class="res">${g ? `Neto ${ho.net}<br>${ho.pts > 0 ? '+' : ''}${num(ho.pts)} pt${Math.abs(ho.pts) === 1 ? '' : 's'}` : ''}</span><span class="box ${g ? '' : 'empty'}">${g || (st > 0 ? `−${st}` : st < 0 ? `+${-st}` : '0')}</span></button></li>`;
   }).join('')}</ul>
   ${h === HOLE_LD ? claimCard(s, c, 'ld', line, locked) : ''}${h === HOLE_BA ? claimCard(s, c, 'ba', line, locked) : ''}
   ${full(h) ? `<button class="btn primary" data-do="hole" data-v="${nextHole(s, ps, h)}">${ps.every((p) => s.scores[p.id].every(Boolean)) ? 'Tarjeta completa: ver el hoyo 1' : `Ir al hoyo ${nextHole(s, ps, h)}`}</button>` : ''}
@@ -194,37 +202,31 @@ function claimSheet(type, line) {
 }
 
 /* ---------- Organizador ---------- */
-function entry() {
-  const first = db.hasAdmin === false;
-  const form = db.hasAdmin === null && !db.online ? '<p>Hace falta conexión para entrar por primera vez.</p>' : first
-    ? `<h2>Creá tu PIN de organizador</h2><p>Con este PIN armás todo: jugadores, líneas y equipos. Tiene que tener de 6 a 10 números. Anotalo en un lugar seguro.</p>
+function pinForm(which) {
+  const first = which === 'admin' && db.hasAdmin === false;
+  return `<main class="pad top"><h1 class="serif">${which === 'admin' ? 'Admin' : 'Marker'}</h1>${first
+    ? `<p>Creá tu PIN. Con él armás todo: jugadores, líneas y equipos. Tiene que tener de 6 a 10 números.</p>
     <form data-form="newpin"><label>PIN<input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="10" autocomplete="new-password" required></label>
     <label>Repetí el PIN<input name="pin2" type="password" inputmode="numeric" minlength="6" maxlength="10" autocomplete="new-password" required></label><p class="err" role="alert"></p><button class="btn primary">Crear PIN</button></form>`
-    : `<p>El link que te mandaron ya trae tu clave. Si no lo tenés a mano, escribila acá.</p>
-    <form data-form="login"><label>Tu clave<input name="key" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" required></label><p class="err" role="alert">${esc(db.error)}</p><button class="btn primary">Entrar</button></form>`;
-  return `<header class="hero"><h1>Henschien <span>Cup</span></h1><p>Domingo 27 de diciembre, Miramar Links</p></header><main class="pad">${form}</main>`;
+    : `<p>${which === 'admin' ? 'Entrá para armar y manejar la copa.' : 'Entrá para anotar los scores de tu línea.'}</p>
+    <form data-form="login" data-role="${which}"><label>PIN<input name="key" type="password" inputmode="numeric" maxlength="10" autocomplete="off" required></label><p class="err" role="alert"></p><button class="btn primary">Entrar</button></form>`}</main>${nav('')}`;
 }
-const keyLink = (k) => `${location.origin}/#/entrar/${k}`;
-function accessCard(title, text, key, msg) {
-  return `<div class="access"><h4>${title}</h4><p class="small">${text} Clave: <b>${key}</b></p><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${msg} ${keyLink(key)}`)}">Mandar por WhatsApp</a><button class="btn" data-do="copy" data-v="${key}">Copiar link</button></div></div>`;
-}
+const siteLink = () => `${location.origin}/`;
 function organizer(s) {
-  if (!db.keys) return `<main class="pad top"><h1 class="serif">Organizar</h1><p>${db.online ? 'Entrando…' : 'Para organizar hace falta conexión.'}</p></main>${nav('admin')}`;
   const count = TEAMS.map((t) => [t, s.players.filter((p) => p.team === t).length]);
   const max = Math.max(...count.map((x) => x[1])); const small = count.filter(([, n]) => n && n < max);
   const action = { setup: `<button class="btn go" data-do="phase" data-v="live" ${s.players.length ? '' : 'disabled'}>Comenzar la partida</button>`,
     live: '<button class="btn go" data-do="phase" data-v="done">Terminar la partida</button>', done: '<button class="btn" data-do="phase" data-v="live">Reabrir la partida</button>' }[s.phase];
-  return `<main class="pad top"><h1 class="serif">Organizar</h1>
+  return `<main class="pad top"><h1 class="serif">Admin</h1>
   <p class="status">${{ setup: 'Preparación: cargá los jugadores y comenzá cuando estén por salir.', live: 'La partida está en juego.', done: 'La partida terminó y los premios quedaron definidos.' }[s.phase]}</p>
   <div class="counts">${count.map(([t, n]) => `<span>${chip(t)}${TEAM_NAME[t]} <b>${n}</b></span>`).join('')}<span>Total <b>${s.players.length}</b></span></div>
   ${small.length ? `<p class="note">${small.map(([t, n]) => `${TEAM_NAME[t]} tiene ${n}`).join(' y ')}: sus puntos se llevan al equivalente de ${max} jugadores.</p>` : ''}
   <button class="btn primary" data-do="player">Agregar jugador</button>
   ${linesOf(s).map((l) => `<section class="line"><h3>Línea ${l}</h3><ul class="plain">${s.players.filter((p) => p.line === l).map((p) => `<li><button data-do="player" data-v="${p.id}">${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span><u>Editar</u></button></li>`).join('')}</ul>
     </section>`).join('')}
-  <section class="line"><h3>Accesos</h3>
-  ${accessCard('Anotadores', 'Eligen su línea y cargan los scores. No pueden cambiar jugadores ni equipos.', db.keys.score, 'Henschien Cup. Para anotar los scores de tu línea, entrá acá:')}
-  ${accessCard('Veedores', 'Ven líneas, tarjetas y posiciones. No pueden modificar nada.', db.keys.view, 'Seguí la Henschien Cup en vivo:')}
-  <p class="small">Tu PIN de organizador no se comparte.</p></section>
+  <section class="line"><h3>Compartir</h3>
+  <p>Es el mismo link para todos. Quien lo abre puede ver todo, sin PIN.${db.markerPin ? ` Los que anotan tocan Marker y ponen el PIN <b>${db.markerPin}</b>.` : ''}</p>
+  <div class="row"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Henschien Cup en vivo: ${siteLink()}`)}">Mandar por WhatsApp</a><button class="btn" data-do="copy">Copiar link</button></div></section>
   <section class="line"><h3>La partida</h3>${action}
   <button class="btn" data-do="course">Revisar la tarjeta de la cancha</button>
   ${s.phase !== 'setup' || Object.values(s.scores).some((r) => r.some(Boolean)) ? '<button class="btn danger" data-do="clear">Borrar resultados y volver a preparar</button>' : ''}</section></main>${nav('admin')}`;
@@ -270,46 +272,29 @@ let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classLis
 async function copy(text, done) { try { await navigator.clipboard.writeText(text); toast(done); } catch { openSheet(`<h2>Copiá el link</h2><p class="link">${esc(text)}</p>`); } }
 
 function route() {
-  const [, a, b] = location.hash.split('/');
-  if (a === 'entrar' && b) return { name: 'enter', key: b };
-  if (!me.role) return { name: 'entry' };
-  if (a === 'anotar' && canScore()) return { name: 'score' };
-  if (a === 'organizador' && me.role === 'admin') return { name: 'admin' };
-  return { name: 'home' };
+  const a = location.hash.split('/')[1] || '';
+  if (TABS.some(([k]) => k === a)) return { name: 'board', tab: a };
+  if (a === 'marker' || a === 'admin') return { name: a };
+  return { name: 'cover' };
 }
 let last = '';
 function render() {
   const s = view(); const r = route(); let html;
-  const wait = (t) => `<main class="pad top"><h1 class="serif">Henschien Cup</h1><p>${t}</p></main>`;
-  if (r.name === 'enter') html = wait(db.online ? 'Entrando…' : 'Hace falta conexión para entrar por primera vez. Se abre sola cuando vuelva la señal.');
-  else if (r.name === 'entry') html = db.hasAdmin === null && db.online ? wait('Cargando…') : entry();
-  else if (!s) html = wait(db.online ? 'Cargando…' : 'Sin conexión. La app se abre sola cuando vuelva la señal.');
-  else if (r.name === 'score') html = ui.line && (linesOf(s).includes(ui.line) || !s.players.length) && s.players.length ? scoring(s, ui.line) : pickLine(s);
-  else html = r.name === 'admin' ? organizer(s) : home(s);
+  if (!s) html = `<main class="pad top"><h1 class="serif">Henschien Cup</h1><p>${db.online ? 'Cargando…' : 'Sin conexión. La app se abre sola cuando vuelva la señal.'}</p></main>`;
+  else if (r.name === 'marker') html = !canScore() ? pinForm('marker') : linesOf(s).includes(ui.line) ? scoring(s, ui.line) : pickLine(s);
+  else if (r.name === 'admin') html = me.role === 'admin' ? organizer(s) : pinForm('admin');
+  else html = r.name === 'board' ? board(s, r.tab) : cover(s);
   if (html === last) return;
   if ($('#app').contains(document.activeElement) && document.activeElement.matches('input') && last && ui.route === location.hash) { ui.stale = true; return; }
   const f = $('#app').contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
   last = html; ui.route = location.hash; $('#app').innerHTML = html;
   if (f?.do) [...document.querySelectorAll('#app [data-do]')].find((e) => e.dataset.do === f.do && e.dataset.v === f.v)?.focus({ preventScroll: true });
 }
-// Entrar con un link que trae la clave.
-let entering = false;
-async function enter() {
-  const r = route();
-  if (r.name !== 'enter' || entering) return;
-  entering = true;
-  if (me.role === 'admin') { location.replace('#/'); toast('Ya estás como organizador'); } // no pierde su acceso al probar un link
-  else {
-    try { location.replace(await login(r.key) === 'score' ? '#/anotar' : '#/'); }
-    catch (e) { if (e.status) { db.error = e.message; location.replace('#/'); } }
-  }
-  entering = false; render();
-}
-addEventListener('hashchange', () => { closeSheet(); render(); scrollTo(0, 0); enter(); });
+addEventListener('hashchange', () => { closeSheet(); render(); scrollTo(0, 0); });
 
 const force = () => { document.activeElement?.blur?.(); render(); };
 const actions = {
-  tab: (v) => { ui.tab = v; render(); }, mode: (v) => { ui.mode = v; render(); },
+  mode: (v) => { ui.mode = v; render(); },
   card: (v) => openSheet(cardSheet(v)), hole: (v) => { ui.hole = +v; render(); scrollTo(0, 0); },
   close: closeSheet, pad: (v) => openSheet(padSheet(v)),
   score(v, el) {
@@ -320,7 +305,7 @@ const actions = {
   },
   claim: (v) => openSheet(claimSheet(v, ui.line)),
   player: (v) => openSheet(playerSheet(v)), course: () => openSheet(courseSheet()),
-  copy: (v) => copy(keyLink(v), 'Link copiado'),
+  copy: () => copy(siteLink(), 'Link copiado'),
   line: (v) => { setLine(+v); ui.hole = null; render(); scrollTo(0, 0); },
   remove(v) { const p = db.server.players.find((x) => x.id === v); confirmSheet(`¿Quitar a ${esc(p.name)}?`, 'También se borran los scores que tenga cargados.', 'Quitar jugador', () => admin([{ type: 'removePlayer', id: v }]), true); },
   phase(v) {
@@ -331,7 +316,7 @@ const actions = {
     confirmSheet('¿Terminar la partida?', miss.length ? `Les faltan hoyos a ${miss.join(', ')}: si terminás ahora, no compiten por medal ni mejor gross.` : 'Todas las tarjetas están completas. Los premios quedan definidos.', 'Terminar la partida', () => admin([{ type: 'phase', phase: v }]));
   },
   clear: () => confirmSheet('¿Borrar todos los resultados?', 'Se borran los scores, el long drive y el best approach. No se puede deshacer. Los jugadores, las líneas y los equipos quedan como están.', 'Borrar resultados', () => admin([{ type: 'clear' }]), true),
-  logout: () => confirmSheet('¿Salir?', 'Para volver a entrar vas a necesitar tu link o tu clave.', 'Salir', async () => { db.error = ''; logout(); location.hash = '#/'; }),
+  logout: () => confirmSheet('¿Salir?', 'Para volver a entrar vas a necesitar el PIN.', 'Salir', async () => { logout(); location.hash = '#/'; }),
   async yes(_, el) { el.disabled = true; try { await ui.confirm(); closeSheet(); } catch (e) { el.disabled = false; $('#sheet .err').textContent = e.message; } },
 };
 document.addEventListener('click', (e) => { const el = e.target.closest('[data-do]'); if (el) actions[el.dataset.do](el.dataset.v, el); });
@@ -342,9 +327,9 @@ const forms = {
   async newpin(d) {
     if (!/^\d{6,10}$/.test(d.get('pin'))) throw new Error('El PIN tiene que tener entre 6 y 10 números.');
     if (d.get('pin') !== d.get('pin2')) throw new Error('Los dos PIN no coinciden.');
-    await createAdmin(d.get('pin')); force(); location.hash = '#/organizador';
+    await createAdmin(d.get('pin')); force();
   },
-  async login(d) { const role = await login(d.get('key').trim()); force(); location.hash = { admin: '#/organizador', score: '#/anotar', view: '#/' }[role]; },
+  async login(d, f) { await login(d.get('key').trim(), f.dataset.role); force(); },
   async player(d, f) {
     const raw = d.get('hcp').trim();
     if (!/^[-+]?\d+$/.test(raw)) throw new Error('El handicap va sin decimales, por ejemplo 18.');
@@ -377,6 +362,6 @@ document.addEventListener('submit', async (e) => {
   btn.disabled = false;
 });
 
-onChange(() => { render(); if (db.online) enter(); });
-render(); start(); enter();
+onChange(render);
+render(); start();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

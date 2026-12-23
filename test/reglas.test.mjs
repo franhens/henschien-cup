@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { strokes, points, compute } from '../public/js/scoring.js';
-import { initial, apply, publicView, handle } from '../netlify/lib/core.mjs';
+import { initial, apply, publicView, handle, MARKER_PIN } from '../netlify/lib/core.mjs';
 
 const course = initial().course;
 const mk = (sizes, hcp = 0) => {
@@ -63,30 +63,32 @@ test('servidor: permisos por usuario, tope 12 y anotaciones viejas', () => {
   apply(s, { type: 'phase', phase: 'live' }, 'admin');
   assert.throws(() => apply(s, { ...base, g: 13 }, 'score'), /1 a 12/);
   for (const op of [{ type: 'phase', phase: 'done' }, { type: 'clear' }, { type: 'removePlayer', id: a.id }, { type: 'player', player: { name: 'X', hcp: 1, line: 1, team: 'rojo' } }]) {
-    assert.throws(() => apply(s, op, 'score'), /organizador/);
-    assert.throws(() => apply(s, op, 'view'), /no modificar/);
+    assert.throws(() => apply(s, op, 'score'), /admin/);
+    assert.throws(() => apply(s, op, 'view'), /entrar con PIN/);
   }
-  for (const op of [{ ...base, g: 4 }, { type: 'ld', gid: s.gid, line: 1, p: a.id }]) assert.throws(() => apply(s, op, 'view'), /no modificar/);
+  for (const op of [{ ...base, g: 4 }, { type: 'ld', gid: s.gid, line: 1, p: a.id }]) assert.throws(() => apply(s, op, 'view'), /entrar con PIN/);
   apply(s, { ...base, g: 5, t: 200 }, 'score', 1000);
   apply(s, { ...base, g: 7, t: 100 }, 'score', 1000);
   assert.equal(publicView(s).scores[a.id][0], 5);
 });
-test('claves: cada una entra con su usuario y no se filtran', async () => {
+test('accesos: ver es libre, marker solo anota, admin todo', async () => {
   let mem = null;
   const store = { read: async () => mem, update: async (fn) => { const s = structuredClone(mem ?? initial()); const r = fn(s); mem = s; return r; } };
   const get = (key) => handle(store, { method: 'GET', key });
-  assert.deepEqual(await get(), { hasAdmin: false });
-  const { keys, role } = await handle(store, { method: 'POST', body: { setupPin: '1234567' } });
-  assert.equal(role, 'admin');
-  assert.deepEqual(await get(), { hasAdmin: true });
+  const post = (key, body) => handle(store, { method: 'POST', key, body });
+  assert.equal((await get()).hasAdmin, false);
+  await assert.rejects(post(null, { setupPin: MARKER_PIN }), /markers/);
+  assert.equal((await post(null, { setupPin: '1234567' })).role, 'admin');
+  mem.keys = { score: '111111', view: '222222' }; // datos de la versión anterior
+  const pub = await get();
+  assert.equal(pub.role, 'view'); assert.equal(pub.hasAdmin, true); assert.equal(pub.markerPin, undefined);
+  assert.ok(!JSON.stringify(pub).match(/salt|hash|111111/));
   assert.equal((await get('1234567')).role, 'admin');
-  for (const [k, r] of [[keys.score, 'score'], [keys.view, 'view']]) {
-    const d = await get(k); assert.equal(d.role, r); assert.equal(d.keys, undefined);
-    assert.ok(!JSON.stringify(d).includes(keys.score) && !JSON.stringify(d).includes(keys.view));
-  }
-  await assert.rejects(get('000000'), /no es correcta/);
-  await assert.rejects(handle(store, { method: 'POST', body: { setupPin: '7654321' } }), /Ya hay/);
-  const old = initial(); delete old.keys; old.codes = ['1111']; old.admin = mem.admin; mem = old; // datos de la versión anterior
-  const up = await handle(store, { method: 'POST', key: '1234567', body: { ops: [] } });
-  assert.match(up.keys.view, /^\d{6}$/);
+  assert.equal((await get('12345678')).role, 'score');
+  await assert.rejects(get('111111'), /no es correcto/);
+  assert.equal((await post(null, { ops: [{ type: 'clear' }] })).results[0].status, 403);
+  assert.equal((await post('12345678', { ops: [{ type: 'clear' }] })).results[0].status, 403);
+  assert.equal((await post('1234567', { ops: [{ type: 'clear' }] })).results[0].ok, true);
+  assert.equal(mem.keys, undefined);
+  await assert.rejects(post(null, { setupPin: '7654321' }), /Ya hay/);
 });

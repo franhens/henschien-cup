@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const PAR = [4, 3, 4, 4, 5, 5, 3, 4, 4, 5, 4, 3, 4, 4, 5, 3, 4, 4];
 const SI = [1, 13, 17, 11, 7, 9, 15, 3, 5, 18, 10, 14, 12, 6, 2, 16, 8, 4];
@@ -18,22 +18,17 @@ const same = (a, b) => {
   return timingSafeEqual(x, y);
 };
 
-// Una clave para los que anotan y otra para los veedores.
-function newKeys() {
-  const key = () => String(randomInt(100000, 1000000));
-  const score = key(); let view = key();
-  while (view === score) view = key();
-  return { score, view };
-}
+// PIN compartido por los que anotan. Solo sirve para cargar resultados.
+export const MARKER_PIN = '12345678';
 
 export function initial() {
   return {
-    gid: uid(), phase: 'setup', admin: null, keys: newKeys(),
+    gid: uid(), phase: 'setup', admin: null,
     course: { par: PAR, si: SI }, players: [], scores: {}, ld: {}, ba: {},
   };
 }
 
-// Lo que ve cualquiera que haya entrado: sin PIN ni claves.
+// Lo que ve cualquiera con el link: todo, menos el PIN.
 export function publicView(s) {
   const scores = {};
   for (const p of s.players) {
@@ -47,15 +42,14 @@ export function publicView(s) {
   };
 }
 
-// Tres usuarios: organizador (admin), anotador (score) y veedor (view).
+// Sin PIN se puede ver todo. Con PIN: marker (score) o admin.
 export function whoIs(s, key, envPin) {
   const k = String(key ?? '');
-  if (!k) fail(401, 'Falta la clave.');
+  if (!k) return 'view';
   if (envPin && same(k, envPin)) return 'admin';
   if (s?.admin && same(hash(s.admin.salt, k), s.admin.hash)) return 'admin';
-  if (s?.keys && same(k, s.keys.score)) return 'score';
-  if (s?.keys && same(k, s.keys.view)) return 'view';
-  fail(401, 'Esa clave no es correcta.');
+  if (same(k, MARKER_PIN)) return 'score';
+  fail(401, 'Ese PIN no es correcto.');
 }
 
 const int = (v, lo, hi, msg) => {
@@ -78,9 +72,9 @@ const PLAY = new Set(['score', 'ld', 'ba']);
 
 // Aplica una operación sobre el estado (lo modifica).
 export function apply(s, op, role, now = Date.now()) {
-  if (role === 'view') fail(403, 'Los veedores pueden ver todo, pero no modificar.');
+  if (role === 'view') fail(403, 'Para modificar hay que entrar con PIN.');
   if (PLAY.has(op.type)) return play(s, op, role, now);
-  if (role !== 'admin') fail(403, 'Solo el organizador puede hacer esto.');
+  if (role !== 'admin') fail(403, 'Solo el admin puede hacer esto.');
   switch (op.type) {
     case 'player': {
       const d = cleanPlayer(op.player);
@@ -155,21 +149,19 @@ function play(s, op, role, now) {
 // store: { read() -> estado|null, update(fn) -> resultado de fn }
 // update entrega el estado con la fila bloqueada: dos líneas nunca se pisan.
 export async function handle(store, req, envPin) {
+  const reply = (s, role) => ({ role, hasAdmin: !!(s.admin || envPin), state: publicView(s), ...(role === 'admin' ? { markerPin: MARKER_PIN } : {}) });
   if (req.method === 'GET') {
     const s = await store.read();
-    // Sin clave solo se sabe si la copa ya tiene organizador.
-    if (!req.key) return { hasAdmin: !!(s?.admin || envPin) };
-    const role = whoIs(s, req.key, envPin);
-    return reply(s ?? initial(), role);
+    return reply(s ?? initial(), whoIs(s, req.key, envPin));
   }
   const { ops, setupPin } = req.body || {};
   if (setupPin === undefined && (!Array.isArray(ops) || ops.length > 300)) fail(400, 'Pedido inválido.');
   return store.update((s) => {
-    if (!s.keys) { s.keys = newKeys(); delete s.codes; }
+    delete s.keys; delete s.codes; // accesos de versiones anteriores
     if (setupPin !== undefined) {
-      if (s.admin || envPin) fail(409, 'Ya hay un organizador. Entrá con tu PIN.');
+      if (s.admin || envPin) fail(409, 'Ya hay un admin. Entrá con tu PIN.');
       if (!/^\d{6,10}$/.test(String(setupPin))) fail(400, 'El PIN tiene que tener entre 6 y 10 números.');
-      if (Object.values(s.keys).includes(String(setupPin))) fail(400, 'Elegí otro PIN.');
+      if (String(setupPin) === MARKER_PIN) fail(400, 'Ese es el PIN de los markers. Elegí otro.');
       const salt = uid();
       s.admin = { salt, hash: hash(salt, String(setupPin)) };
       return reply(s, 'admin');
@@ -185,4 +177,3 @@ export async function handle(store, req, envPin) {
     return { ...reply(s, role), results };
   });
 }
-const reply = (s, role) => ({ role, state: publicView(s), ...(role === 'admin' && s.keys ? { keys: s.keys } : {}) });

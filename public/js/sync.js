@@ -2,11 +2,11 @@
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 
-export const db = { server: load('hc-state', null), queue: load('hc-queue', []), online: true, sending: false, keys: null, hasAdmin: null, error: '' };
-// Quién usa este teléfono: { key, role } con role admin, score o view.
+export const db = { server: load('hc-state', null), queue: load('hc-queue', []), online: true, sending: false, markerPin: '', hasAdmin: null, error: '' };
+// Quién usa este teléfono. Sin role: solo mira.
 export const me = load('hc-me', { key: null, role: null });
 function setMe(key, role) { me.key = key; me.role = role; save('hc-me', me); }
-export function logout() { setMe(null, null); db.keys = null; db.server = null; save('hc-state', null); emit(); }
+export function logout() { setMe(null, null); db.markerPin = ''; emit(); }
 const subs = new Set();
 export const onChange = (f) => subs.add(f);
 const emit = () => subs.forEach((f) => f());
@@ -27,7 +27,7 @@ async function call(body, key = me.key) {
     throw Object.assign(new Error('Sin conexión. Probá de nuevo cuando vuelva la señal.'), { offline: true });
   } finally { clearTimeout(timer); }
 }
-function take(d) { db.server = d.state; save('hc-state', d.state); if (d.keys) db.keys = d.keys; }
+function take(d) { db.server = d.state; save('hc-state', d.state); db.hasAdmin = d.hasAdmin; if (d.markerPin) db.markerPin = d.markerPin; }
 
 // Lo que se muestra: lo del servidor más lo anotado en este teléfono que todavía no salió.
 export function view() {
@@ -46,9 +46,8 @@ export async function refresh() {
   const n = ++seq; const key = me.key;
   try {
     const d = await call();
-    if (!key) db.hasAdmin = d.hasAdmin;
-    else if (n === seq && !db.sending && key === me.key) take(d); // descarta respuestas viejas
-  } catch (e) { if (e.status === 401 && key === me.key) { db.error = 'Tu clave ya no sirve. Pedile el link nuevo al organizador.'; logout(); } }
+    if (n === seq && !db.sending && key === me.key) take(d); // descarta respuestas viejas
+  } catch (e) { if (e.status === 401 && key === me.key) { logout(); refresh(); } }
   emit();
 }
 
@@ -76,7 +75,7 @@ export async function flush() {
     batch.forEach((x, i) => {
       const res = r.results[i];
       if (res.ok) drop.add(x.id);
-      else if (res.status === 409) db.error = 'Hay anotaciones sin enviar porque la partida no está en juego. Pedile al organizador que la reabra.';
+      else if (res.status === 409) db.error = 'Hay anotaciones sin enviar porque la partida no está en juego. Pedile al admin que la reabra.';
       else { drop.add(x.id); db.error = res.error; }
     });
     db.queue = db.queue.filter((x) => !drop.has(x.id));
@@ -84,14 +83,14 @@ export async function flush() {
     if (key === me.key) take(r);
     again = drop.size > 0 && db.queue.length > 0;
   } catch (e) {
-    if (e.status === 401) db.error = 'Hay anotaciones sin enviar porque la clave cambió. Pedile ayuda al organizador.';
+    if (e.status === 401) db.error = 'Hay anotaciones sin enviar porque el PIN cambió. Pedile ayuda al admin.';
   }
   db.sending = false;
   emit();
   if (again) flush();
 }
 
-// Acciones del organizador: necesitan conexión y esperan la respuesta.
+// Acciones del admin: necesitan conexión y esperan la respuesta.
 export async function admin(ops) {
   const r = await call({ ops });
   seq++;
@@ -105,12 +104,10 @@ export async function createAdmin(pin) {
   const r = await call({ setupPin: pin }, null);
   seq++; setMe(pin, r.role); take(r); emit();
 }
-export async function login(key) {
+export async function login(key, wanted) {
   const r = await call(null, key);
-  // El organizador recibe las claves para repartir también en la primera entrada.
+  if (wanted === 'admin' && r.role !== 'admin') throw new Error('Ese es el PIN de los markers. Acá va el de admin.');
   seq++; db.error = ''; setMe(key, r.role); take(r); emit();
-  if (r.role === 'admin' && !r.keys) await admin([]);
-  return r.role;
 }
 
 const tick = () => { if (!document.hidden) { flush(); refresh(); } };
