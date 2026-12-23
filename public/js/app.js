@@ -3,7 +3,7 @@ import { db, me, view, onChange, record, admin, createAdmin, login, logout, star
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const names = (a) => a.map((s) => esc(s.p.name)).join(' y ');
+const names = (a) => a.map((s) => esc(s.p.name)).join(' / ');
 const chip = (t) => `<i class="chip ${t}" title="${TEAM_NAME[t]}"><span class="sr">${TEAM_NAME[t]}</span></i>`;
 const meters = (cm) => `${(cm / 100).toLocaleString('es-AR', { minimumFractionDigits: 2 })} m`;
 const thru = (s) => (s.complete ? 'Terminó' : s.played ? `${s.played} hoyo${s.played > 1 ? 's' : ''}` : 'Sin salir');
@@ -129,17 +129,17 @@ function teamDetail(c) {
   const [a, b] = c.teams;
   if (!b) return pts(a.total);
   const d = a.total - b.total; const score = `${num(a.total)} a ${num(b.total)}`;
-  return Math.abs(d) < 1e-9 ? `Igualados ${score}` : `Por ${pts(d)}, ${score}`;
+  return Math.abs(d) < 1e-9 ? `Igualados ${score}` : `Por ${pts(d)}<br>${score}`;
 }
 function prizeBoard(s, c) {
-  const status = (firm) => `<span class="status ${firm ? 'firm' : ''}">${firm ? `${I.ok}Definido` : 'Va ganando'}</span>`;
+  const status = (firm, who) => `<span class="status ${firm ? 'firm' : ''}">${firm ? `${I.ok}Definido` : who.includes(' / ') ? 'Van ganando' : 'Va ganando'}</span>`;
   const card = (cls, ic, title, who, detail, firm) => `<section class="prize ${cls}"><header>${ic}<h2>${title}</h2></header>
-    <p class="big ${who ? '' : 'none'}">${who || (firm ? 'Desierto' : 'Todavía nadie')}</p>${who ? `<p class="detail">${detail}</p>${status(firm)}` : ''}</section>`;
+    <p class="big ${who ? '' : 'none'}">${who || (firm ? 'Desierto' : 'Todavía nadie')}</p>${who ? `<p class="detail">${detail}</p>${status(firm, who)}` : ''}</section>`;
   const m = c.medalLead[0]; const g = c.grossLead[0]; const t = c.teamLead[0];
   const teamWho = c.teamLead.length > 1 ? (c.finished ? 'Empate' : 'Empatados') : t ? TEAM_NAME[t.id] : '';
   return `<div class="prizes">
-  ${card(`wide ${c.teamLead.length === 1 ? t.id : 'tie'}`, I.cup, 'Ryder', teamWho, t && teamDetail(c), c.finished)}
-  ${card('', I.medal, 'Medal', names(c.medalLead), m && `Neto ${m.net} (${rel(m.netRel)})`, c.finished)}
+  ${card(`wide ${c.medalLead.length > 1 ? 'many' : ''}`, I.medal, 'Medal', names(c.medalLead), m && `Neto ${m.net} (${rel(m.netRel)})`, c.finished)}
+  ${card('', I.cup, 'Ryder', teamWho && (c.teamLead.length === 1 ? chip(t.id) : '') + teamWho, t && teamDetail(c), c.finished)}
   ${card('', I.flag, 'Mejor gross', names(c.grossLead), g && `Gross ${g.gross} (${rel(g.grossRel)})`, c.finished)}
   ${card('', I.drive, `Long drive<small>Hoyo ${HOLE_LD}</small>`, c.ld.player && esc(c.ld.player.name), c.ld.player && `+${BONUS} para ${TEAM_NAME[c.ld.player.team]}`, c.ld.firm)}
   ${card('', I.pin, `Best approach<small>Hoyo ${HOLE_BA}</small>`, c.ba.player && esc(c.ba.player.name), c.ba.player && `${meters(c.ba.cm)}<br>+${BONUS} para ${TEAM_NAME[c.ba.player.team]}`, c.ba.firm)}</div>`;
