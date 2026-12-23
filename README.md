@@ -14,10 +14,10 @@ Si te olvidás del PIN, creá en Netlify la variable de entorno `ADMIN_PIN` con 
 | Quién | Cómo entra | Puede |
 |---|---|---|
 | Cualquiera con el link | Sin PIN | Ver todo |
-| Marker | Botón Marker, PIN compartido | Elegir su línea y anotar |
+| Marker | Botón Marker, su línea y el PIN de esa línea | Anotar solo en su línea |
 | Admin | Botón Admin, PIN propio | Todo |
 
-El PIN de los markers está en `netlify/lib/core.mjs` (`MARKER_PIN`).
+Los PIN de los markers están en `netlify/lib/core.mjs` (`MARKER_PINS`).
 
 ## El día de la copa
 1. **Admin > Agregar jugador**: nombre, handicap de juego, línea y equipo.

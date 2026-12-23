@@ -2,11 +2,11 @@
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 
-export const db = { server: load('hc-state', null), queue: load('hc-queue', []), online: true, sending: false, markerPin: '', hasAdmin: null, error: '' };
+export const db = { server: load('hc-state', null), queue: load('hc-queue', []), online: true, sending: false, markerPins: null, hasAdmin: null, error: '' };
 // Quién usa este teléfono. Sin role: solo mira.
-export const me = load('hc-me', { key: null, role: null });
-function setMe(key, role) { me.key = key; me.role = role; save('hc-me', me); }
-export function logout() { setMe(null, null); db.markerPin = ''; emit(); }
+export const me = load('hc-me', { key: null, role: null, line: null });
+function setMe(key, role, line = null) { me.key = key; me.role = role; me.line = line; save('hc-me', me); }
+export function logout() { setMe(null, null); db.markerPins = null; emit(); }
 const subs = new Set();
 export const onChange = (f) => subs.add(f);
 const emit = () => subs.forEach((f) => f());
@@ -27,7 +27,7 @@ async function call(body, key = me.key) {
     throw Object.assign(new Error('Sin conexión. Probá de nuevo cuando vuelva la señal.'), { offline: true });
   } finally { clearTimeout(timer); }
 }
-function take(d) { db.server = d.state; save('hc-state', d.state); db.hasAdmin = d.hasAdmin; if (d.markerPin) db.markerPin = d.markerPin; }
+function take(d) { db.server = d.state; save('hc-state', d.state); db.hasAdmin = d.hasAdmin; if (d.markerPins) db.markerPins = d.markerPins; }
 
 // Lo que se muestra: lo del servidor más lo anotado en este teléfono que todavía no salió.
 export function view() {
@@ -106,8 +106,9 @@ export async function createAdmin(pin) {
 }
 export async function login(key, wanted) {
   const r = await call(null, key);
-  if (wanted === 'admin' && r.role !== 'admin') throw new Error('Ese es el PIN de los markers. Acá va el de admin.');
-  seq++; db.error = ''; setMe(key, r.role); take(r); emit();
+  // wanted: 'admin' o el número de línea.
+  if (r.role !== 'admin' && r.line !== wanted) throw new Error(`Ese es el PIN de la línea ${r.line}.`);
+  seq++; db.error = ''; setMe(key, r.role, r.line); take(r); emit();
 }
 
 const tick = () => { if (!document.hidden) { flush(); refresh(); } };

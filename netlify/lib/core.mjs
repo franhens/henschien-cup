@@ -3,7 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 const PAR = [4, 3, 4, 4, 5, 5, 3, 4, 4, 5, 4, 3, 4, 4, 5, 3, 4, 4];
 const SI = [1, 13, 17, 11, 7, 9, 15, 3, 5, 18, 10, 14, 12, 6, 2, 16, 8, 4];
 const TEAMS = ['azul', 'rojo'];
-const MAX_LINES = 6;
+const MAX_LINES = 3;
 const MAX_PLAYERS = 24;
 
 export class ApiError extends Error {
@@ -18,8 +18,8 @@ const same = (a, b) => {
   return timingSafeEqual(x, y);
 };
 
-// PIN compartido por los que anotan. Solo sirve para cargar resultados.
-export const MARKER_PIN = '12345678';
+// PIN del marker de cada línea (1, 2 y 3). Solo sirve para anotar en esa línea.
+export const MARKER_PINS = ['123', '456', '789'];
 
 export function initial() {
   return {
@@ -42,13 +42,14 @@ export function publicView(s) {
   };
 }
 
-// Sin PIN se puede ver todo. Con PIN: marker (score) o admin.
+// Sin PIN se puede ver todo. Con PIN: marker (score) de una línea, o admin.
 export function whoIs(s, key, envPin) {
   const k = String(key ?? '');
-  if (!k) return 'view';
-  if (envPin && same(k, envPin)) return 'admin';
-  if (s?.admin && same(hash(s.admin.salt, k), s.admin.hash)) return 'admin';
-  if (same(k, MARKER_PIN)) return 'score';
+  if (!k) return { role: 'view' };
+  if (envPin && same(k, envPin)) return { role: 'admin' };
+  if (s?.admin && same(hash(s.admin.salt, k), s.admin.hash)) return { role: 'admin' };
+  const i = MARKER_PINS.findIndex((p) => same(k, p));
+  if (i >= 0) return { role: 'score', line: i + 1 };
   fail(401, 'Ese PIN no es correcto.');
 }
 
@@ -71,9 +72,10 @@ function cleanPlayer(d) {
 const PLAY = new Set(['score', 'ld', 'ba']);
 
 // Aplica una operación sobre el estado (lo modifica).
-export function apply(s, op, role, now = Date.now()) {
+export function apply(s, op, who, now = Date.now()) {
+  const { role } = who;
   if (role === 'view') fail(403, 'Para modificar hay que entrar con PIN.');
-  if (PLAY.has(op.type)) return play(s, op, role, now);
+  if (PLAY.has(op.type)) return play(s, op, who, now);
   if (role !== 'admin') fail(403, 'Solo el admin puede hacer esto.');
   switch (op.type) {
     case 'player': {
@@ -112,8 +114,9 @@ export function apply(s, op, role, now = Date.now()) {
   }
 }
 
-function play(s, op, role, now) {
-  const admin = role === 'admin';
+function play(s, op, who, now) {
+  const admin = who.role === 'admin';
+  const mine = (line) => { if (!admin && line !== who.line) fail(403, `Tu PIN es de la línea ${who.line}: no podés anotar en otra.`); };
   if (op.gid !== s.gid) fail(410, 'Ese resultado era de una partida anterior.');
   if (!admin && s.phase !== 'live') fail(409, 'La partida no está en juego.');
   // Los celulares sin señal mandan tarde: gana la anotación más nueva de cada casillero.
@@ -123,6 +126,7 @@ function play(s, op, role, now) {
   };
   if (op.type === 'score') {
     const p = s.players.find((x) => x.id === op.p) || fail(404, 'Ese jugador ya no está.');
+    mine(p.line);
     const h = int(op.hole, 1, 18, 'Hoyo inválido.');
     if (op.g !== null) int(op.g, 1, 12, 'El score va de 1 a 12.');
     const row = (s.scores[p.id] ??= {});
@@ -132,6 +136,7 @@ function play(s, op, role, now) {
     return;
   }
   const line = int(op.line, 1, MAX_LINES, 'Línea inválida.');
+  mine(line);
   const box = s[op.type];
   const old = box[line];
   const u = stamp(old?.u);
@@ -149,7 +154,7 @@ function play(s, op, role, now) {
 // store: { read() -> estado|null, update(fn) -> resultado de fn }
 // update entrega el estado con la fila bloqueada: dos líneas nunca se pisan.
 export async function handle(store, req, envPin) {
-  const reply = (s, role) => ({ role, hasAdmin: !!(s.admin || envPin), state: publicView(s), ...(role === 'admin' ? { markerPin: MARKER_PIN } : {}) });
+  const reply = (s, who) => ({ ...who, hasAdmin: !!(s.admin || envPin), state: publicView(s), ...(who.role === 'admin' ? { markerPins: MARKER_PINS } : {}) });
   if (req.method === 'GET') {
     const s = await store.read();
     return reply(s ?? initial(), whoIs(s, req.key, envPin));
@@ -161,19 +166,18 @@ export async function handle(store, req, envPin) {
     if (setupPin !== undefined) {
       if (s.admin || envPin) fail(409, 'Ya hay un admin. Entrá con tu PIN.');
       if (!/^\d{6,10}$/.test(String(setupPin))) fail(400, 'El PIN tiene que tener entre 6 y 10 números.');
-      if (String(setupPin) === MARKER_PIN) fail(400, 'Ese es el PIN de los markers. Elegí otro.');
       const salt = uid();
       s.admin = { salt, hash: hash(salt, String(setupPin)) };
-      return reply(s, 'admin');
+      return reply(s, { role: 'admin' });
     }
-    const role = whoIs(s, req.key, envPin);
+    const who = whoIs(s, req.key, envPin);
     const results = ops.map((op) => {
-      try { apply(s, op, role); return { ok: true }; }
+      try { apply(s, op, who); return { ok: true }; }
       catch (e) {
         if (!(e instanceof ApiError)) throw e;
         return { ok: false, status: e.status, error: e.message };
       }
     });
-    return { ...reply(s, role), results };
+    return { ...reply(s, who), results };
   });
 }

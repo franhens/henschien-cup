@@ -11,44 +11,40 @@ const hcpText = (h) => (h < 0 ? `+${-h}` : h);
 const linesOf = (s) => [...new Set(s.players.map((p) => p.line))].sort((a, b) => a - b);
 
 const ui = { mode: 'net', hole: null, holeKey: '', line: 0 };
-try { ui.line = +localStorage.getItem('hc-line') || 0; } catch { /* sin almacenamiento */ }
-const setLine = (l) => { ui.line = l; try { localStorage.setItem('hc-line', l); } catch { /* sin almacenamiento */ } };
-const canScore = () => me.role === 'admin' || me.role === 'score';
+const canScore = (line) => me.role === 'admin' || (me.role === 'score' && me.line === line);
+const LINES = [1, 2, 3];
 const TABS = [['medal', 'Medal'], ['equipos', 'Equipos'], ['lineas', 'Líneas'], ['premios', 'Premios']];
-
-/* ---------- Portada: lo único que lleva la foto ---------- */
-function cover(s) {
-  const c = compute(s); const ls = linesOf(s).length;
-  const when = { setup: 'Domingo 27 de diciembre, Miramar Links', live: 'En juego en Miramar Links', done: 'Resultado final' }[s.phase];
-  const [a, b] = c.teams; const d = a && b ? a.total - b.total : 0;
-  const now = {
-    medal: c.anyScore && c.medalLead[0] ? `${names(c.medalLead.slice(0, 1))} ${rel(c.medalLead[0].netRel)}` : '',
-    equipos: !c.anyScore || !b ? '' : c.teamLead.length > 1 || Math.abs(d) < 1e-9 ? 'Empatados' : `${TEAM_NAME[a.id]} por ${num(d)}`,
-    lineas: ls ? `${ls} línea${ls > 1 ? 's' : ''}, ${s.players.length} jugadores` : '',
-    premios: '',
-  };
-  return `<header class="hero"><h1>Henschien <span>Cup</span></h1><p>${when}</p></header>${offline()}
-  <nav class="menu" aria-label="Resultados">${TABS.map(([k, t]) => `<a href="#/${k}"><b>${t}</b><span>${now[k]}</span><i aria-hidden="true">›</i></a>`).join('')}</nav>
-  ${me.role ? nav('') : '<div class="doors"><a class="btn primary" href="#/marker">Marker</a><a class="btn" href="#/admin">Admin</a></div>'}`;
-}
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const I = {
   home: icon('<path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8"/>'), list: icon('<path d="M4 6h3M4 12h3M4 18h3M11 6h9M11 12h9M11 18h9"/>'),
   ok: icon('<path d="m4.5 12.5 5 5 10-11"/>'), up: icon('<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>'),
-  off: icon('<path d="M4 4l16 16M4.5 9.5A12 12 0 0 1 8 7.4M12 6.5a12 12 0 0 1 7.5 3M8 13.6a6 6 0 0 1 2.6-1.4M12 18h.01"/>'), swap: icon('<path d="M7 4 3.5 7.5 7 11M3.5 7.5H20M17 13l3.500 3.500L17 20M20 16.500H4"/>'),
+  off: icon('<path d="M4 4l16 16M4.5 9.5A12 12 0 0 1 8 7.4M12 6.5a12 12 0 0 1 7.5 3M8 13.6a6 6 0 0 1 2.6-1.4M12 18h.01"/>'),
+  pen: icon('<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>'),
 };
 const homeLink = `<a href="#/" aria-label="Inicio">${I.home}</a>`;
 const top = (t) => `<header class="top">${homeLink}<h1 class="title">${t}</h1></header>`;
 
-/* ---------- Tablero ---------- */
-// Admin: tres botones. Marker: dos. Quien solo mira: ninguno.
-const nav = (on) => {
-  if (!me.role) return '';
-  const links = [['board', '#/medal', 'Leaderboard'], ['marker', '#/marker', 'Anotar'], ...(me.role === 'admin' ? [['admin', '#/admin', 'Organizar']] : [])];
-  return `<p class="note session">Entraste como ${me.role === 'admin' ? 'admin' : 'marker'}. <button data-do="logout">Salir</button></p>
-  <nav class="nav" aria-label="Principal">${links.map(([k, h, t]) => `<a href="${h}" ${on === k ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+/* ---------- Portada ---------- */
+function cover(s) {
+  const when = { setup: 'Domingo 27 de diciembre, Miramar Links', live: 'En juego en Miramar Links', done: 'Resultado final' }[s.phase];
+  return `<header class="hero"><h1>Henschien <span>Cup</span></h1><p>${when}</p></header>${offline()}
+  <main class="doors"><a class="btn go" href="#/medal">Ver leaderboard</a><a class="btn" href="#/marker">Marker</a><a class="btn" href="#/admin">Admin</a></main>
+  ${me.role ? `<p class="note session">Entraste como ${me.role === 'admin' ? 'admin' : `marker de la línea ${me.line}`}. <button data-do="logout">Salir</button></p>` : ''}`;
+}
+
+/* ---------- Leaderboard ---------- */
+// Como en Golf GameBook: desde el leaderboard se entra a anotar por un botón chico con el hoyo que toca.
+const openHole = (s, line) => {
+  const ps = s.players.filter((p) => p.line === line);
+  for (let h = 1; h <= 18; h++) if (ps.some((p) => !s.scores[p.id][h - 1])) return h;
+  return 0;
 };
+function fab(s) {
+  if (!me.role) return '';
+  const h = me.line && s.phase === 'live' ? openHole(s, me.line) : 0;
+  return `<a class="fab" href="#/marker${me.line ? `/${me.line}` : ''}">${I.pen}<span>Anotar${h ? `<small>Hoyo ${h}</small>` : ''}</span></a>`;
+}
 const offline = () => (db.online ? '' : `<p class="note warn">Sin conexión. Estás viendo los últimos datos que llegaron a este teléfono.</p>`);
 
 function board(s, tab) {
@@ -56,7 +52,7 @@ function board(s, tab) {
   const body = !s.players.length ? '<div class="pad"><h2>Todavía no hay jugadores</h2><p>Cuando el admin arme las líneas, van a aparecer acá.</p></div>'
     : { medal: medalBoard, equipos: teamBoard, lineas: s.phase === 'setup' ? lineup : lineBoard, premios: prizeBoard }[tab](s, c);
   return `<nav class="tabs" aria-label="Resultados">${homeLink}${TABS.map(([k, t]) => `<a href="#/${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
-  ${offline()}<main>${body}</main>${nav('board')}`;
+  ${offline()}<main>${body}</main>${fab(s)}`;
 }
 
 function lineup(s) {
@@ -152,13 +148,13 @@ function cardSheet(id) {
 
 /* ---------- Anotar ---------- */
 function pickLine(s) {
-  return `${top('Anotar')}<main class="pad">${s.players.length ? `<p>¿Qué línea vas a anotar? Este teléfono la recuerda.</p>
-  ${linesOf(s).map((l) => `<button class="pick" data-do="line" data-v="${l}"><b>Línea ${l}</b><span>${s.players.filter((p) => p.line === l).map((p) => esc(p.name)).join(', ')}</span></button>`).join('')}` : '<p>Todavía no hay líneas armadas. Cuando el admin cargue los jugadores, vas a poder elegir la tuya acá.</p>'}</main>${nav('marker')}`;
+  return `${top('Marker')}<main class="pad"><p>Elegí tu línea. Cada una tiene su PIN y solo se puede anotar en la propia.</p>
+  ${LINES.map((l) => `<a class="pick" href="#/marker/${l}"><b>Línea ${l}</b><span>${s.players.filter((p) => p.line === l).map((p) => esc(p.name)).join(', ') || 'Todavía sin jugadores'}</span></a>`).join('')}</main>`;
 }
 
 function scoring(s, line) {
   const ps = s.players.filter((p) => p.line === line);
-  const wrap = (x) => `<div class="bar"><a href="#/medal">${I.list}Leaderboard</a><button data-do="line" data-v="0"><b>Línea ${line}</b><span>${I.swap}Cambiar</span></button>${syncTag()}</div>${x}${nav('marker')}`;
+  const wrap = (x) => `<div class="bar"><a href="#/medal">${I.list}Leaderboard</a>${syncTag()}</div>${x}`;
   if (s.phase === 'setup') return wrap(`<main class="pad"><h2>La partida todavía no empezó</h2><p>Dejá esta pantalla abierta: cuando el admin toque “Comenzar”, vas a poder anotar acá.</p><ul class="plain line">${ps.map((p) => `<li>${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span></li>`).join('')}</ul></main>`);
   if (!ps.length) return wrap('<main class="pad"><h2>Esta línea no tiene jugadores</h2><p>El admin los puede sumar.</p></main>');
   const full = (h) => ps.every((p) => s.scores[p.id][h - 1]);
@@ -215,13 +211,14 @@ function claimSheet(type, line) {
 
 /* ---------- Organizador ---------- */
 function pinForm(which) {
+  const line = which === 'admin' ? 0 : which;
   const first = which === 'admin' && db.hasAdmin === false;
-  return `${top(which === 'admin' ? 'Admin' : 'Marker')}<main class="pad">${first
+  return `${top(line ? `Línea ${line}` : 'Admin')}<main class="pad">${first
     ? `<p>Creá tu PIN. Con él armás todo: jugadores, líneas y equipos. Tiene que tener de 6 a 10 números.</p>
     <form data-form="newpin"><label>PIN<input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="10" autocomplete="new-password" required></label>
     <label>Repetí el PIN<input name="pin2" type="password" inputmode="numeric" minlength="6" maxlength="10" autocomplete="new-password" required></label><p class="err" role="alert"></p><button class="btn primary">Crear PIN</button></form>`
-    : `<p>${which === 'admin' ? 'Entrá para armar y manejar la copa.' : 'Entrá para anotar los scores de tu línea.'}</p>
-    <form data-form="login" data-role="${which}"><label>PIN<input name="key" type="password" inputmode="numeric" maxlength="10" autocomplete="off" required></label><p class="err" role="alert"></p><button class="btn primary">Entrar</button></form>`}</main>${nav('')}`;
+    : `<p>${which === 'admin' ? 'Entrá para armar y manejar la copa.' : `Entrá con el PIN de la línea ${line} para anotar sus scores.`}</p>
+    <form data-form="login" data-role="${which}"><label>PIN<input name="key" type="password" inputmode="numeric" maxlength="10" autocomplete="off" required></label><p class="err" role="alert"></p><button class="btn primary">Entrar</button></form>`}</main>`;
 }
 const siteLink = () => `${location.origin}/`;
 function organizer(s) {
@@ -229,7 +226,7 @@ function organizer(s) {
   const max = Math.max(...count.map((x) => x[1])); const small = count.filter(([, n]) => n && n < max);
   const action = { setup: `<button class="btn go" data-do="phase" data-v="live" ${s.players.length ? '' : 'disabled'}>Comenzar la partida</button>`,
     live: '<button class="btn go" data-do="phase" data-v="done">Terminar la partida</button>', done: '<button class="btn" data-do="phase" data-v="live">Reabrir la partida</button>' }[s.phase];
-  return `${top('Organizar')}<main class="pad">
+  return `${top('Admin')}<main class="pad">
   <p class="status">${{ setup: 'Preparación: cargá los jugadores y comenzá cuando estén por salir.', live: 'La partida está en juego.', done: 'La partida terminó y los premios quedaron definidos.' }[s.phase]}</p>
   <div class="counts">${count.map(([t, n]) => `<span>${chip(t)}${TEAM_NAME[t]} <b>${n}</b></span>`).join('')}<span>Total <b>${s.players.length}</b></span></div>
   ${small.length ? `<p class="note">${small.map(([t, n]) => `${TEAM_NAME[t]} tiene ${n}`).join(' y ')}: sus puntos se llevan al equivalente de ${max} jugadores.</p>` : ''}
@@ -237,11 +234,11 @@ function organizer(s) {
   ${linesOf(s).map((l) => `<section class="line"><h3>Línea ${l}</h3><ul class="plain">${s.players.filter((p) => p.line === l).map((p) => `<li><button data-do="player" data-v="${p.id}">${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span><u>Editar</u></button></li>`).join('')}</ul>
     </section>`).join('')}
   <section class="line"><h3>Compartir</h3>
-  <p>Es el mismo link para todos. Quien lo abre puede ver todo, sin PIN.${db.markerPin ? ` Los que anotan tocan Marker y ponen el PIN <b>${db.markerPin}</b>.` : ''}</p>
+  <p>Es el mismo link para todos. Quien lo abre puede ver todo, sin PIN.${db.markerPins ? ` Los que anotan tocan Marker, eligen su línea y ponen su PIN: ${db.markerPins.map((p, i) => `línea ${i + 1}, <b>${p}</b>`).join('; ')}.` : ''}</p>
   <div class="row"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Henschien Cup en vivo: ${siteLink()}`)}">Mandar por WhatsApp</a><button class="btn" data-do="copy">Copiar link</button></div></section>
   <section class="line"><h3>La partida</h3>${action}
   <button class="btn" data-do="course">Revisar la tarjeta de la cancha</button>
-  ${s.phase !== 'setup' || Object.values(s.scores).some((r) => r.some(Boolean)) ? '<button class="btn danger" data-do="clear">Borrar resultados y volver a preparar</button>' : ''}</section></main>${nav('admin')}`;
+  ${s.phase !== 'setup' || Object.values(s.scores).some((r) => r.some(Boolean)) ? '<button class="btn danger" data-do="clear">Borrar resultados y volver a preparar</button>' : ''}</section></main>`;
 }
 
 function playerSheet(id) {
@@ -253,7 +250,7 @@ function playerSheet(id) {
   <label>Nombre<input name="name" maxlength="30" autocomplete="off" value="${esc(next.name)}" required></label>
   <label>Handicap de juego<input name="hcp" inputmode="numeric" autocomplete="off" value="${next.hcp}" required></label>
   <p class="small">El que le corresponde en Miramar, sin decimales.</p>
-  <fieldset><legend>Línea</legend><div class="opts six">${[1, 2, 3, 4, 5, 6].map((n) => radio('line', n, n, n === next.line)).join('')}</div></fieldset>
+  <fieldset><legend>Línea</legend><div class="opts three">${LINES.map((n) => radio('line', n, n, n === next.line)).join('')}</div></fieldset>
   <fieldset><legend>Equipo</legend><div class="opts two">${TEAMS.map((t) => radio('team', t, chip(t) + TEAM_NAME[t], t === next.team)).join('')}</div></fieldset>
   <p class="err" role="alert"></p><button class="btn primary">${p ? 'Guardar cambios' : 'Guardar jugador'}</button>
   ${p ? '<button type="button" class="btn danger" data-do="remove" data-v="' + p.id + '">Quitar jugador</button>' : ''}</form>`;
@@ -287,14 +284,17 @@ async function copy(text, done) { try { await navigator.clipboard.writeText(text
 function route() {
   const a = location.hash.split('/')[1] || '';
   if (TABS.some(([k]) => k === a)) return { name: 'board', tab: a };
-  if (a === 'marker' || a === 'admin') return { name: a };
+  const n = +location.hash.split('/')[2];
+  if (a === 'marker') return { name: LINES.includes(n) ? 'line' : 'pick', line: n };
+  if (a === 'admin') return { name: a };
   return { name: 'cover' };
 }
 let last = '';
 function render() {
   const s = view(); const r = route(); let html;
   if (!s) html = `<main class="pad"><h1 class="title">Henschien Cup</h1><p>${db.online ? 'Cargando…' : 'Sin conexión. La app se abre sola cuando vuelva la señal.'}</p></main>`;
-  else if (r.name === 'marker') html = !canScore() ? pinForm('marker') : linesOf(s).includes(ui.line) ? scoring(s, ui.line) : pickLine(s);
+  else if (r.name === 'pick') html = pickLine(s);
+  else if (r.name === 'line') { ui.line = r.line; html = canScore(r.line) ? scoring(s, r.line) : pinForm(r.line); }
   else if (r.name === 'admin') html = me.role === 'admin' ? organizer(s) : pinForm('admin');
   else html = r.name === 'board' ? board(s, r.tab) : cover(s);
   if (html === last) return;
@@ -316,12 +316,11 @@ const actions = {
     const s = view(); const next = g && s.players.filter((p) => p.line === ui.line).find((p) => !s.scores[p.id][ui.hole - 1]);
     // Cierra, deja ver el score anotado y abre el del jugador siguiente.
     closeSheet();
-    if (next) { const { hole } = ui; const { line } = ui; ui.next = setTimeout(() => { if (route().name === 'marker' && ui.hole === hole && ui.line === line && !$('#sheet').innerHTML) openSheet(padSheet(next.id)); }, 450); }
+    if (next) { const { hole } = ui; const { line } = ui; ui.next = setTimeout(() => { if (route().name === 'line' && ui.hole === hole && ui.line === line && !$('#sheet').innerHTML) openSheet(padSheet(next.id)); }, 450); }
   },
   claim: (v) => openSheet(claimSheet(v, ui.line)),
   player: (v) => openSheet(playerSheet(v)), course: () => openSheet(courseSheet()),
   copy: () => copy(siteLink(), 'Link copiado'),
-  line: (v) => { setLine(+v); ui.hole = null; render(); scrollTo(0, 0); },
   remove(v) { const p = db.server.players.find((x) => x.id === v); confirmSheet(`¿Quitar a ${esc(p.name)}?`, 'También se borran los scores que tenga cargados.', 'Quitar jugador', () => admin([{ type: 'removePlayer', id: v }]), true); },
   phase(v) {
     const s = view(); const from = s.phase;
@@ -344,7 +343,7 @@ const forms = {
     if (d.get('pin') !== d.get('pin2')) throw new Error('Los dos PIN no coinciden.');
     await createAdmin(d.get('pin')); force();
   },
-  async login(d, f) { await login(d.get('key').trim(), f.dataset.role); force(); },
+  async login(d, f) { await login(d.get('key').trim(), +f.dataset.role || 'admin'); force(); },
   async player(d, f) {
     const raw = d.get('hcp').trim();
     if (!/^[-+]?\d+$/.test(raw)) throw new Error('El handicap va sin decimales, por ejemplo 18.');
