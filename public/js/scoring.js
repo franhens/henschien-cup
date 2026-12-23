@@ -114,9 +114,8 @@ export function compute(state) {
   });
 
   const medalLead = leaders(medal, finished);
-  const ids = new Set(medalLead.map((s) => s.p.id));
-  // Quien gana medal no se lleva también el gross: pasa al siguiente.
-  const grossLead = leaders(gross.filter((s) => !ids.has(s.p.id)), finished);
+  // Mejor gross: el que menos golpes hizo, sin handicap. Puede ser el mismo que gana la medal.
+  const grossLead = leaders(gross, finished);
   const anyScore = stats.some((s) => s.played);
   const teamLead = anyScore ? teams.filter((t) => t.pos === 1) : [];
   return { stats, medal, gross, teams, size, ld, ba, medalLead, grossLead, teamLead, anyScore, allIn, finished };

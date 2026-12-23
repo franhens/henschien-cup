@@ -32,7 +32,7 @@ Para ensayar antes: cargá scores de prueba y después usá **Borrar resultados 
 - Máximo 12 golpes por hoyo; quien levanta anota 12.
 - Un equipo con menos jugadores se lleva a su equivalente del equipo más grande. Después se suman los premios.
 - Long drive y best approach: 2 puntos cada uno para el equipo.
-- Quien gana la medal no gana también el mejor gross.
+- Mejor gross: menos golpes, sin handicap. Lo puede ganar el mismo que gana la medal.
 - Empates: últimos 9, 6, 3 y el hoyo 18.
 
 Todo el cálculo está en `public/js/scoring.js`.
