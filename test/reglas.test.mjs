@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { strokes, points, compute } from '../public/js/scoring.js';
-import { initial, apply, publicView } from '../netlify/lib/core.mjs';
+import { initial, apply, publicView, handle } from '../netlify/lib/core.mjs';
 
 const course = initial().course;
 const mk = (sizes, hcp = 0) => {
@@ -55,18 +55,38 @@ test('desempate por últimos 9', () => {
   s.scores = { p1: b, p2: a, p3: plus(2) };
   assert.deepEqual(compute(s).medal.map((m) => [m.p.id, m.pos]), [['p2', 1], ['p1', 2], ['p3', 3]]);
 });
-test('servidor: permisos, tope 12 y anotaciones viejas', () => {
-  const s = initial(); const ad = { admin: true };
-  apply(s, { type: 'player', player: { name: 'Ana', hcp: 18, line: 1, team: 'azul' } }, ad);
-  apply(s, { type: 'player', player: { name: 'Beto', hcp: 9, line: 2, team: 'rojo' } }, ad);
-  const [a, b] = s.players; const base = { type: 'score', gid: s.gid, hole: 1 };
-  assert.throws(() => apply(s, { ...base, p: a.id, g: 5 }, { line: 1 }), /no está en juego/);
-  apply(s, { type: 'phase', phase: 'live' }, ad);
-  assert.throws(() => apply(s, { ...base, p: a.id, g: 13 }, { line: 1 }), /1 a 12/);
-  assert.throws(() => apply(s, { ...base, p: b.id, g: 5 }, { line: 1 }), /no juega en tu línea/);
-  assert.throws(() => apply(s, { type: 'phase', phase: 'done' }, { line: 1 }), /organizador/);
-  apply(s, { ...base, p: a.id, g: 5, t: 200 }, { line: 1 }, 1000);
-  apply(s, { ...base, p: a.id, g: 7, t: 100 }, { line: 1 }, 1000);
+test('servidor: permisos por usuario, tope 12 y anotaciones viejas', () => {
+  const s = initial();
+  apply(s, { type: 'player', player: { name: 'Ana', hcp: 18, line: 1, team: 'azul' } }, 'admin');
+  const [a] = s.players; const base = { type: 'score', gid: s.gid, hole: 1, p: a.id };
+  assert.throws(() => apply(s, { ...base, g: 5 }, 'score'), /no está en juego/);
+  apply(s, { type: 'phase', phase: 'live' }, 'admin');
+  assert.throws(() => apply(s, { ...base, g: 13 }, 'score'), /1 a 12/);
+  for (const op of [{ type: 'phase', phase: 'done' }, { type: 'clear' }, { type: 'removePlayer', id: a.id }, { type: 'player', player: { name: 'X', hcp: 1, line: 1, team: 'rojo' } }]) {
+    assert.throws(() => apply(s, op, 'score'), /organizador/);
+    assert.throws(() => apply(s, op, 'view'), /no modificar/);
+  }
+  for (const op of [{ ...base, g: 4 }, { type: 'ld', gid: s.gid, line: 1, p: a.id }]) assert.throws(() => apply(s, op, 'view'), /no modificar/);
+  apply(s, { ...base, g: 5, t: 200 }, 'score', 1000);
+  apply(s, { ...base, g: 7, t: 100 }, 'score', 1000);
   assert.equal(publicView(s).scores[a.id][0], 5);
-  assert.ok(!JSON.stringify(publicView(s)).includes(s.codes[0]));
+});
+test('claves: cada una entra con su usuario y no se filtran', async () => {
+  let mem = null;
+  const store = { read: async () => mem, update: async (fn) => { const s = structuredClone(mem ?? initial()); const r = fn(s); mem = s; return r; } };
+  const get = (key) => handle(store, { method: 'GET', key });
+  assert.deepEqual(await get(), { hasAdmin: false });
+  const { keys, role } = await handle(store, { method: 'POST', body: { setupPin: '1234567' } });
+  assert.equal(role, 'admin');
+  assert.deepEqual(await get(), { hasAdmin: true });
+  assert.equal((await get('1234567')).role, 'admin');
+  for (const [k, r] of [[keys.score, 'score'], [keys.view, 'view']]) {
+    const d = await get(k); assert.equal(d.role, r); assert.equal(d.keys, undefined);
+    assert.ok(!JSON.stringify(d).includes(keys.score) && !JSON.stringify(d).includes(keys.view));
+  }
+  await assert.rejects(get('000000'), /no es correcta/);
+  await assert.rejects(handle(store, { method: 'POST', body: { setupPin: '7654321' } }), /Ya hay/);
+  const old = initial(); delete old.keys; old.codes = ['1111']; old.admin = mem.admin; mem = old; // datos de la versión anterior
+  const up = await handle(store, { method: 'POST', key: '1234567', body: { ops: [] } });
+  assert.match(up.keys.view, /^\d{6}$/);
 });

@@ -1,5 +1,5 @@
 import { compute, rel, num, strokes, TEAMS, TEAM_NAME, HOLE_LD, HOLE_BA, BONUS, MAX_GROSS } from './scoring.js';
-import { db, auth, view, onChange, record, refresh, flush, admin, createAdmin, checkCode, start } from './sync.js';
+import { db, me, view, onChange, record, admin, createAdmin, login, logout, start } from './sync.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -10,25 +10,29 @@ const thru = (s) => (s.complete ? 'Terminó' : s.played ? `${s.played} hoyo${s.p
 const hcpText = (h) => (h < 0 ? `+${-h}` : h);
 const linesOf = (s) => [...new Set(s.players.map((p) => p.line))].sort((a, b) => a - b);
 
-const ui = { tab: 'medal', mode: 'net', hole: null, holeKey: '', lineOf: {} };
-try { ui.lineOf = JSON.parse(localStorage.getItem('hc-lines')) || {}; } catch { /* nada */ }
+const ui = { tab: 'medal', mode: 'net', hole: null, holeKey: '', line: 0 };
+try { ui.line = +localStorage.getItem('hc-line') || 0; } catch { /* sin almacenamiento */ }
+const setLine = (l) => { ui.line = l; try { localStorage.setItem('hc-line', l); } catch { /* sin almacenamiento */ } };
+const canScore = () => me.role === 'admin' || me.role === 'score';
+const ROLE = { admin: 'organizador', score: 'anotador', view: 'veedor' };
 
 /* ---------- Tablero ---------- */
 function hero(s) {
   const st = { setup: 'Domingo 27 de diciembre, Miramar Links', live: 'En juego en Miramar Links', done: 'Resultado final' }[s.phase];
   return `<header class="hero"><h1>Henschien <span>Cup</span></h1><p class="${s.phase}">${st}</p></header>`;
 }
-const nav = (on) => `<nav class="nav" aria-label="Principal">
-  <a href="#/" ${on === 'home' ? 'aria-current="page"' : ''}>Tablero</a>
-  <a href="#/anotar" ${on === 'score' ? 'aria-current="page"' : ''}>Anotar</a>
-  <a href="#/organizador" ${on === 'admin' ? 'aria-current="page"' : ''}>Organizar</a></nav>`;
+const nav = (on) => {
+  const links = [['home', '#/', 'Tablero'], ...(canScore() ? [['score', '#/anotar', 'Anotar']] : []), ...(me.role === 'admin' ? [['admin', '#/organizador', 'Organizar']] : [])];
+  return `<p class="note session">Entraste como ${ROLE[me.role]}. <button data-do="logout">Salir</button></p>
+  ${links.length > 1 ? `<nav class="nav" aria-label="Principal">${links.map(([k, h, t]) => `<a href="${h}" ${on === k ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>` : ''}`;
+};
 const offline = () => (db.online ? '' : `<p class="note warn">Sin conexión. Estás viendo los últimos datos que llegaron a este teléfono.</p>`);
 
 function home(s) {
   const c = compute(s);
   if (s.phase === 'setup') return hero(s) + offline() + lineup(s) + nav('home');
-  const tabs = [['medal', 'Medal'], ['teams', 'Equipos'], ['prizes', 'Premios']];
-  const body = { medal: medalBoard, teams: teamBoard, prizes: prizeBoard }[ui.tab](s, c);
+  const tabs = [['medal', 'Medal'], ['teams', 'Equipos'], ['lines', 'Líneas'], ['prizes', 'Premios']];
+  const body = { medal: medalBoard, teams: teamBoard, lines: lineBoard, prizes: prizeBoard }[ui.tab](s, c);
   return `${hero(s)}${offline()}
   <div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${ui.tab === k}" data-do="tab" data-v="${k}">${t}</button>`).join('')}</div>
   <main>${body}</main>${nav('home')}`;
@@ -38,6 +42,18 @@ function lineup(s) {
   if (!s.players.length) return `<main class="pad"><h2>Todavía no hay jugadores</h2><p>Cuando el organizador arme las líneas, van a aparecer acá. El tablero en vivo arranca con la partida.</p></main>`;
   return `<main class="pad"><h2>Las líneas</h2>${linesOf(s).map((l) => `<section class="line"><h3>Línea ${l}</h3><ul class="plain">
     ${s.players.filter((p) => p.line === l).map((p) => `<li>${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span></li>`).join('')}</ul></section>`).join('')}</main>`;
+}
+
+function lineBoard(s, c) {
+  return linesOf(s).map((l) => {
+    const ms = c.stats.filter((x) => x.p.line === l);
+    const open = Array.from({ length: 18 }, (_, i) => i).find((i) => ms.some((m) => !m.holes[i].gross));
+    const where = open === undefined ? 'Terminó' : ms.some((m) => m.played) ? `Juega el hoyo ${open + 1}` : 'Todavía no salió';
+    return `<section class="linecard"><header><h2>Línea ${l}</h2><span>${where}</span></header>
+    <div class="grid"><table><thead><tr><th>Hoyo</th>${s.course.par.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>Gross</th><th>Neto</th><th>Pts</th></tr></thead>
+    <tbody><tr class="par"><th>Par</th>${s.course.par.map((v) => `<td>${v}</td>`).join('')}<td>${s.course.par.reduce((x, y) => x + y)}</td><td></td><td></td></tr>
+    ${ms.map((m) => `<tr><th><button data-do="card" data-v="${m.p.id}">${chip(m.p.team)}${esc(m.p.name)}</button></th>${m.holes.map((h) => `<td>${h.gross ? `<span class="mk ${mark(h.gross - h.par)}">${h.gross}</span>` : ''}</td>`).join('')}<td><b>${m.played ? m.gross : ''}</b></td><td><b>${m.played ? m.net : ''}</b></td><td><b>${m.played ? num(m.pts) : ''}</b></td></tr>`).join('')}</tbody></table></div></section>`;
+  }).join('') + '<p class="note">Deslizá cada tarjeta para ver los 18 hoyos. Tocá un jugador para ver su detalle.</p>';
 }
 
 function medalBoard(s, c) {
@@ -116,17 +132,14 @@ function cardSheet(id) {
 }
 
 /* ---------- Anotar ---------- */
-function enterCode(s) {
-  const mine = Object.entries(ui.lineOf);
-  return `<main class="pad top"><h1 class="serif">Anotar</h1>
-  ${mine.length ? mine.map(([c, l]) => `<a class="btn primary" href="#/linea/${c}">Seguir con la línea ${l}</a>`).join('') + '<h2>Otra línea</h2>' : '<p>Cada línea tiene su link. Si no lo tenés a mano, escribí el código de 4 números que te pasó el organizador.</p>'}
-  <form data-form="code"><label>Código de la línea<input name="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label><button class="btn ${mine.length ? '' : 'primary'}">Entrar a la línea</button><p class="err" role="alert"></p></form></main>${nav('score')}`;
+function pickLine(s) {
+  return `<main class="pad top"><h1 class="serif">Anotar</h1>${s.players.length ? `<p>¿Qué línea vas a anotar? Este teléfono la recuerda.</p>
+  ${linesOf(s).map((l) => `<button class="pick" data-do="line" data-v="${l}"><b>Línea ${l}</b><span>${s.players.filter((p) => p.line === l).map((p) => esc(p.name)).join(', ')}</span></button>`).join('')}` : '<p>Todavía no hay líneas armadas. Cuando el organizador cargue los jugadores, vas a poder elegir la tuya acá.</p>'}</main>${nav('score')}`;
 }
 
-function scoring(s, who, line) {
+function scoring(s, line) {
   const ps = s.players.filter((p) => p.line === line);
-  const back = who.pin ? '#/organizador' : '#/';
-  const wrap = (x) => `<div class="bar"><a href="${back}">${who.pin ? 'Organizar' : 'Ver tablero'}</a><b>Línea ${line}</b>${syncTag()}</div>${x}`;
+  const wrap = (x) => `<div class="bar"><a href="#/">Tablero</a><button data-do="line" data-v="0">Línea ${line} <u>Cambiar</u></button>${syncTag()}</div>${x}`;
   if (s.phase === 'setup') return wrap(`<main class="pad"><h2>La partida todavía no empezó</h2><p>Dejá esta pantalla abierta: cuando el organizador toque “Comenzar”, vas a poder anotar acá.</p><ul class="plain line">${ps.map((p) => `<li>${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span></li>`).join('')}</ul></main>`);
   if (!ps.length) return wrap('<main class="pad"><h2>Esta línea no tiene jugadores</h2><p>El organizador los puede sumar desde Organizar.</p></main>');
   const full = (h) => ps.every((p) => s.scores[p.id][h - 1]);
@@ -136,7 +149,7 @@ function scoring(s, who, line) {
     for (let h = 1; h <= 18; h++) if (!full(h)) { ui.hole = h; break; }
   }
   const h = ui.hole; const { par, si } = s.course; const c = compute(s);
-  const locked = s.phase === 'done' && !who.pin;
+  const locked = s.phase === 'done' && me.role !== 'admin';
   return wrap(`<main class="play">
   <div class="holehead"><button data-do="hole" data-v="${h === 1 ? 18 : h - 1}" aria-label="Hoyo anterior">‹</button>
     <div><h1>Hoyo ${h}</h1><p>Par ${par[h - 1]}, handicap ${si[h - 1]}</p></div>
@@ -181,15 +194,22 @@ function claimSheet(type, line) {
 }
 
 /* ---------- Organizador ---------- */
+function entry() {
+  const first = db.hasAdmin === false;
+  const form = db.hasAdmin === null && !db.online ? '<p>Hace falta conexión para entrar por primera vez.</p>' : first
+    ? `<h2>Creá tu PIN de organizador</h2><p>Con este PIN armás todo: jugadores, líneas y equipos. Tiene que tener de 6 a 10 números. Anotalo en un lugar seguro.</p>
+    <form data-form="newpin"><label>PIN<input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="10" autocomplete="new-password" required></label>
+    <label>Repetí el PIN<input name="pin2" type="password" inputmode="numeric" minlength="6" maxlength="10" autocomplete="new-password" required></label><p class="err" role="alert"></p><button class="btn primary">Crear PIN</button></form>`
+    : `<p>El link que te mandaron ya trae tu clave. Si no lo tenés a mano, escribila acá.</p>
+    <form data-form="login"><label>Tu clave<input name="key" type="password" inputmode="numeric" maxlength="10" autocomplete="current-password" required></label><p class="err" role="alert">${esc(db.error)}</p><button class="btn primary">Entrar</button></form>`;
+  return `<header class="hero"><h1>Henschien <span>Cup</span></h1><p>Domingo 27 de diciembre, Miramar Links</p></header><main class="pad">${form}</main>`;
+}
+const keyLink = (k) => `${location.origin}/#/entrar/${k}`;
+function accessCard(title, text, key, msg) {
+  return `<div class="access"><h4>${title}</h4><p class="small">${text} Clave: <b>${key}</b></p><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${msg} ${keyLink(key)}`)}">Mandar por WhatsApp</a><button class="btn" data-do="copy" data-v="${key}">Copiar link</button></div></div>`;
+}
 function organizer(s) {
-  if (!auth.pin) {
-    const first = !s.hasAdmin;
-    return `<main class="pad top"><h1 class="serif">Organizar</h1><p>${first ? 'Elegí un PIN de 6 a 10 números. Con ese PIN se cargan los jugadores, se comienza la partida y se corrigen scores. Anotalo en un lugar seguro.' : 'Entrá con el PIN de organizador.'}</p>
-    <form data-form="${first ? 'newpin' : 'pin'}"><label>PIN<input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="10" autocomplete="${first ? 'new-password' : 'current-password'}" required></label>
-    ${first ? '<label>Repetí el PIN<input name="pin2" type="password" inputmode="numeric" minlength="6" maxlength="10" autocomplete="new-password" required></label>' : ''}
-    <button class="btn primary">${first ? 'Crear PIN' : 'Entrar'}</button><p class="err" role="alert"></p></form></main>${nav('admin')}`;
-  }
-  if (!db.codes) return `<main class="pad top"><h1 class="serif">Organizar</h1><p>${db.online ? 'Entrando…' : 'Para organizar hace falta conexión.'}</p></main>${nav('admin')}`;
+  if (!db.keys) return `<main class="pad top"><h1 class="serif">Organizar</h1><p>${db.online ? 'Entrando…' : 'Para organizar hace falta conexión.'}</p></main>${nav('admin')}`;
   const count = TEAMS.map((t) => [t, s.players.filter((p) => p.team === t).length]);
   const max = Math.max(...count.map((x) => x[1])); const small = count.filter(([, n]) => n && n < max);
   const action = { setup: `<button class="btn go" data-do="phase" data-v="live" ${s.players.length ? '' : 'disabled'}>Comenzar la partida</button>`,
@@ -200,14 +220,14 @@ function organizer(s) {
   ${small.length ? `<p class="note">${small.map(([t, n]) => `${TEAM_NAME[t]} tiene ${n}`).join(' y ')}: sus puntos se llevan al equivalente de ${max} jugadores.</p>` : ''}
   <button class="btn primary" data-do="player">Agregar jugador</button>
   ${linesOf(s).map((l) => `<section class="line"><h3>Línea ${l}</h3><ul class="plain">${s.players.filter((p) => p.line === l).map((p) => `<li><button data-do="player" data-v="${p.id}">${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span><u>Editar</u></button></li>`).join('')}</ul>
-    <div class="row"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Henschien Cup, línea ${l}. Anoten los scores acá: ${location.origin}/#/linea/${db.codes[l - 1]}`)}">Mandar link por WhatsApp</a>
-    <button class="btn" data-do="copy" data-v="${db.codes[l - 1]}">Copiar link</button></div>
-    <p class="small">Código ${db.codes[l - 1]}. ${s.phase === 'setup' ? '' : `<a href="#/corregir/${l}">Corregir scores de esta línea</a>`}</p></section>`).join('')}
+    </section>`).join('')}
+  <section class="line"><h3>Accesos</h3>
+  ${accessCard('Anotadores', 'Eligen su línea y cargan los scores. No pueden cambiar jugadores ni equipos.', db.keys.score, 'Henschien Cup. Para anotar los scores de tu línea, entrá acá:')}
+  ${accessCard('Veedores', 'Ven líneas, tarjetas y posiciones. No pueden modificar nada.', db.keys.view, 'Seguí la Henschien Cup en vivo:')}
+  <p class="small">Tu PIN de organizador no se comparte.</p></section>
   <section class="line"><h3>La partida</h3>${action}
   <button class="btn" data-do="course">Revisar la tarjeta de la cancha</button>
-  <button class="btn" data-do="share">Compartir el tablero</button>
-  ${s.phase !== 'setup' || Object.values(s.scores).some((r) => r.some(Boolean)) ? '<button class="btn danger" data-do="clear">Borrar resultados y volver a preparar</button>' : ''}
-  <button class="btn" data-do="logout">Salir de organizador</button></section></main>${nav('admin')}`;
+  ${s.phase !== 'setup' || Object.values(s.scores).some((r) => r.some(Boolean)) ? '<button class="btn danger" data-do="clear">Borrar resultados y volver a preparar</button>' : ''}</section></main>${nav('admin')}`;
 }
 
 function playerSheet(id) {
@@ -251,34 +271,39 @@ async function copy(text, done) { try { await navigator.clipboard.writeText(text
 
 function route() {
   const [, a, b] = location.hash.split('/');
-  if (a === 'linea' && /^\d{4}$/.test(b)) return { name: 'line', who: { code: b }, line: ui.lineOf[b] };
-  if (a === 'corregir' && +b && auth.pin) return { name: 'line', who: { pin: auth.pin }, line: +b };
-  if (a === 'anotar') return { name: 'code' };
-  if (a === 'organizador' || a === 'corregir') return { name: 'admin' };
+  if (a === 'entrar' && b) return { name: 'enter', key: b };
+  if (!me.role) return { name: 'entry' };
+  if (a === 'anotar' && canScore()) return { name: 'score' };
+  if (a === 'organizador' && me.role === 'admin') return { name: 'admin' };
   return { name: 'home' };
 }
 let last = '';
 function render() {
   const s = view(); const r = route(); let html;
-  if (!s) html = `<main class="pad top"><h1 class="serif">Henschien Cup</h1><p>${db.online ? 'Cargando…' : 'Sin conexión. La app se abre sola cuando vuelva la señal.'}</p></main>`;
-  else if (r.name === 'line') html = r.line ? scoring(s, r.who, r.line) : `<main class="pad top"><h1 class="serif">Anotar</h1><p>${ui.badCode || (db.online ? 'Abriendo tu línea…' : 'Hace falta conexión para abrir la línea por primera vez.')}</p><a class="btn" href="#/anotar">Escribir el código</a></main>`;
-  else html = { home, code: enterCode, admin: organizer }[r.name](s);
+  const wait = (t) => `<main class="pad top"><h1 class="serif">Henschien Cup</h1><p>${t}</p></main>`;
+  if (r.name === 'enter') html = wait(db.online ? 'Entrando…' : 'Hace falta conexión para entrar por primera vez. Se abre sola cuando vuelva la señal.');
+  else if (r.name === 'entry') html = db.hasAdmin === null && db.online ? wait('Cargando…') : entry();
+  else if (!s) html = wait(db.online ? 'Cargando…' : 'Sin conexión. La app se abre sola cuando vuelva la señal.');
+  else if (r.name === 'score') html = ui.line && (linesOf(s).includes(ui.line) || !s.players.length) && s.players.length ? scoring(s, ui.line) : pickLine(s);
+  else html = r.name === 'admin' ? organizer(s) : home(s);
   if (html === last) return;
   if ($('#app').contains(document.activeElement) && document.activeElement.matches('input') && last && ui.route === location.hash) { ui.stale = true; return; }
   const f = $('#app').contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
   last = html; ui.route = location.hash; $('#app').innerHTML = html;
   if (f?.do) [...document.querySelectorAll('#app [data-do]')].find((e) => e.dataset.do === f.do && e.dataset.v === f.v)?.focus({ preventScroll: true });
 }
+// Entrar con un link que trae la clave.
+let entering = false;
 async function enter() {
-  const r = route(); ui.badCode = '';
-  if (r.name === 'line' && r.who.code && !r.line) {
-    try { const l = await checkCode(r.who.code); ui.lineOf = { [r.who.code]: l }; try { localStorage.setItem('hc-lines', JSON.stringify(ui.lineOf)); } catch { /* nada */ } }
-    catch (e) { if (e.status) ui.badCode = esc(e.message); }
+  const r = route();
+  if (r.name !== 'enter' || entering) return;
+  entering = true;
+  if (me.role === 'admin') { location.replace('#/'); toast('Ya estás como organizador'); } // no pierde su acceso al probar un link
+  else {
+    try { location.replace(await login(r.key) === 'score' ? '#/anotar' : '#/'); }
+    catch (e) { if (e.status) { db.error = e.message; location.replace('#/'); } }
   }
-  if (r.name === 'admin' && auth.pin && !db.codes) {
-    try { await admin([]); } catch (e) { if (e.status === 401) auth.pin = null; }
-  }
-  render();
+  entering = false; render();
 }
 addEventListener('hashchange', () => { closeSheet(); render(); scrollTo(0, 0); enter(); });
 
@@ -288,15 +313,15 @@ const actions = {
   card: (v) => openSheet(cardSheet(v)), hole: (v) => { ui.hole = +v; render(); scrollTo(0, 0); },
   close: closeSheet, pad: (v) => openSheet(padSheet(v)),
   score(v, el) {
-    const r = route(); const g = +v || null;
-    record(r.who, r.line, { type: 'score', p: el.dataset.p, hole: ui.hole, g });
-    const s = view(); const next = g && s.players.filter((p) => p.line === r.line).find((p) => !s.scores[p.id][ui.hole - 1]);
+    const g = +v || null;
+    record(ui.line, { type: 'score', p: el.dataset.p, hole: ui.hole, g });
+    const s = view(); const next = g && s.players.filter((p) => p.line === ui.line).find((p) => !s.scores[p.id][ui.hole - 1]);
     if (next) openSheet(padSheet(next.id)); else closeSheet();
   },
-  claim: (v) => openSheet(claimSheet(v, route().line)),
+  claim: (v) => openSheet(claimSheet(v, ui.line)),
   player: (v) => openSheet(playerSheet(v)), course: () => openSheet(courseSheet()),
-  copy: (v) => copy(`${location.origin}/#/linea/${v}`, 'Link copiado'),
-  async share() { const url = `${location.origin}/`; if (navigator.share) { try { await navigator.share({ title: 'Henschien Cup', url }); } catch { /* canceló */ } } else copy(url, 'Link copiado'); },
+  copy: (v) => copy(keyLink(v), 'Link copiado'),
+  line: (v) => { setLine(+v); ui.hole = null; render(); scrollTo(0, 0); },
   remove(v) { const p = db.server.players.find((x) => x.id === v); confirmSheet(`¿Quitar a ${esc(p.name)}?`, 'También se borran los scores que tenga cargados.', 'Quitar jugador', () => admin([{ type: 'removePlayer', id: v }]), true); },
   phase(v) {
     const s = view(); const from = s.phase;
@@ -306,7 +331,7 @@ const actions = {
     confirmSheet('¿Terminar la partida?', miss.length ? `Les faltan hoyos a ${miss.join(', ')}: si terminás ahora, no compiten por medal ni mejor gross.` : 'Todas las tarjetas están completas. Los premios quedan definidos.', 'Terminar la partida', () => admin([{ type: 'phase', phase: v }]));
   },
   clear: () => confirmSheet('¿Borrar todos los resultados?', 'Se borran los scores, el long drive y el best approach. No se puede deshacer. Los jugadores, las líneas y los equipos quedan como están.', 'Borrar resultados', () => admin([{ type: 'clear' }]), true),
-  logout: () => { auth.pin = null; db.codes = null; render(); },
+  logout: () => confirmSheet('¿Salir?', 'Para volver a entrar vas a necesitar tu link o tu clave.', 'Salir', async () => { db.error = ''; logout(); location.hash = '#/'; }),
   async yes(_, el) { el.disabled = true; try { await ui.confirm(); closeSheet(); } catch (e) { el.disabled = false; $('#sheet .err').textContent = e.message; } },
 };
 document.addEventListener('click', (e) => { const el = e.target.closest('[data-do]'); if (el) actions[el.dataset.do](el.dataset.v, el); });
@@ -314,13 +339,12 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet
 document.addEventListener('focusout', () => setTimeout(() => { if (ui.stale && !document.activeElement?.matches('input')) { ui.stale = false; render(); } }, 200));
 
 const forms = {
-  async code(d) { const l = await checkCode(d.get('code')); ui.lineOf = { [d.get('code')]: l }; try { localStorage.setItem('hc-lines', JSON.stringify(ui.lineOf)); } catch { /* nada */ } force(); location.hash = `#/linea/${d.get('code')}`; },
   async newpin(d) {
     if (!/^\d{6,10}$/.test(d.get('pin'))) throw new Error('El PIN tiene que tener entre 6 y 10 números.');
     if (d.get('pin') !== d.get('pin2')) throw new Error('Los dos PIN no coinciden.');
-    await createAdmin(d.get('pin')); force();
+    await createAdmin(d.get('pin')); force(); location.hash = '#/organizador';
   },
-  async pin(d) { await admin([], d.get('pin')); auth.pin = d.get('pin'); force(); },
+  async login(d) { const role = await login(d.get('key').trim()); force(); location.hash = { admin: '#/organizador', score: '#/anotar', view: '#/' }[role]; },
   async player(d, f) {
     const raw = d.get('hcp').trim();
     if (!/^[-+]?\d+$/.test(raw)) throw new Error('El handicap va sin decimales, por ejemplo 18.');
@@ -337,13 +361,13 @@ const forms = {
     await admin([{ type: 'course', course: { par: d.getAll('par').map(Number), si } }]); closeSheet(); toast('Tarjeta guardada');
   },
   async claim(d, f) {
-    const r = route(); const p = d.get('p') || null; const op = { type: f.dataset.type, p };
+    const p = d.get('p') || null; const op = { type: f.dataset.type, p };
     if (op.type === 'ba' && p) {
       const m = Number(d.get('cm').trim().replace(',', '.'));
       if (!d.get('cm').trim() || !(m >= 0 && m <= 100)) throw new Error('Escribí la distancia en metros, por ejemplo 3,45.');
       op.cm = Math.round(m * 100);
     }
-    record(r.who, r.line, op); closeSheet();
+    record(ui.line, op); closeSheet();
   },
 };
 document.addEventListener('submit', async (e) => {
@@ -353,7 +377,6 @@ document.addEventListener('submit', async (e) => {
   btn.disabled = false;
 });
 
-onChange(render);
+onChange(() => { render(); if (db.online) enter(); });
 render(); start(); enter();
-if (!location.hash.startsWith('#/linea')) setInterval(() => { if (!db.codes && auth.pin && route().name === 'admin') enter(); }, 5000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

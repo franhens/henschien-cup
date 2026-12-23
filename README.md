@@ -5,15 +5,22 @@ Resultados en vivo para la copa: medal neto, equipos por puntos, mejor gross, lo
 ## Publicar en Netlify
 1. En Netlify: **Add new project > Import an existing project > GitHub** y elegí este repositorio.
 2. No hay que cambiar nada: `netlify.toml` ya trae la configuración. Tocá **Deploy**.
-3. Apenas esté publicada, entrá a **Organizar** y creá tu PIN. El primero que entra es el organizador.
+3. Apenas esté publicada, abrila y creá tu PIN. El primero que entra es el organizador.
 
 Los resultados se guardan en Netlify Database (Postgres). Netlify la crea sola en la primera publicación.
 Si te olvidás del PIN, creá en Netlify la variable de entorno `ADMIN_PIN` con uno nuevo (6 a 10 números) y volvé a publicar.
 
+## Usuarios
+| Usuario | Entra con | Puede |
+|---|---|---|
+| Organizador | PIN propio | Todo |
+| Anotador | Link o clave de anotadores | Elegir su línea, cargar scores, long drive y best approach |
+| Veedor | Link o clave de veedores | Ver todo, sin modificar |
+
 ## El día de la copa
 1. **Organizar > Agregar jugador**: nombre, handicap de juego, línea y equipo.
 2. **Revisar la tarjeta de la cancha** contra la tarjeta oficial.
-3. **Mandar link por WhatsApp** a quien anota en cada línea. Que lo abra con señal antes de salir.
+3. En **Accesos**, mandá un link a los anotadores y otro a los veedores. Que lo abran con señal antes de salir.
 4. **Comenzar la partida**. Al final, **Terminar la partida**.
 
 Para ensayar antes: cargá scores de prueba y después usá **Borrar resultados y volver a preparar** (conserva los jugadores).

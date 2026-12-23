@@ -18,16 +18,22 @@ const same = (a, b) => {
   return timingSafeEqual(x, y);
 };
 
+// Una clave para los que anotan y otra para los veedores.
+function newKeys() {
+  const key = () => String(randomInt(100000, 1000000));
+  const score = key(); let view = key();
+  while (view === score) view = key();
+  return { score, view };
+}
+
 export function initial() {
-  const codes = new Set();
-  while (codes.size < MAX_LINES) codes.add(String(randomInt(1000, 10000)));
   return {
-    gid: uid(), phase: 'setup', admin: null, codes: [...codes],
+    gid: uid(), phase: 'setup', admin: null, keys: newKeys(),
     course: { par: PAR, si: SI }, players: [], scores: {}, ld: {}, ba: {},
   };
 }
 
-// Lo que puede ver cualquiera: sin PIN ni códigos de línea.
+// Lo que ve cualquiera que haya entrado: sin PIN ni claves.
 export function publicView(s) {
   const scores = {};
   for (const p of s.players) {
@@ -36,24 +42,20 @@ export function publicView(s) {
     scores[p.id] = row;
   }
   return {
-    gid: s.gid, phase: s.phase, hasAdmin: !!s.admin, course: s.course,
+    gid: s.gid, phase: s.phase, course: s.course,
     players: s.players, scores, ld: s.ld, ba: s.ba,
   };
 }
 
-export function whoIs(s, auth, envPin) {
-  if (auth?.pin) {
-    const pin = String(auth.pin);
-    if (envPin && same(pin, envPin)) return { admin: true };
-    if (s.admin && same(hash(s.admin.salt, pin), s.admin.hash)) return { admin: true };
-    fail(401, 'El PIN no es correcto.');
-  }
-  if (auth?.code) {
-    const i = s.codes.indexOf(String(auth.code));
-    if (i >= 0) return { line: i + 1 };
-    fail(401, 'Ese código no corresponde a ninguna línea.');
-  }
-  fail(401, 'Falta el código.');
+// Tres usuarios: organizador (admin), anotador (score) y veedor (view).
+export function whoIs(s, key, envPin) {
+  const k = String(key ?? '');
+  if (!k) fail(401, 'Falta la clave.');
+  if (envPin && same(k, envPin)) return 'admin';
+  if (s?.admin && same(hash(s.admin.salt, k), s.admin.hash)) return 'admin';
+  if (s?.keys && same(k, s.keys.score)) return 'score';
+  if (s?.keys && same(k, s.keys.view)) return 'view';
+  fail(401, 'Esa clave no es correcta.');
 }
 
 const int = (v, lo, hi, msg) => {
@@ -75,11 +77,11 @@ function cleanPlayer(d) {
 const PLAY = new Set(['score', 'ld', 'ba']);
 
 // Aplica una operación sobre el estado (lo modifica).
-export function apply(s, op, who, now = Date.now()) {
-  if (PLAY.has(op.type)) return play(s, op, who, now);
-  if (!who.admin) fail(403, 'Solo el organizador puede hacer esto.');
+export function apply(s, op, role, now = Date.now()) {
+  if (role === 'view') fail(403, 'Los veedores pueden ver todo, pero no modificar.');
+  if (PLAY.has(op.type)) return play(s, op, role, now);
+  if (role !== 'admin') fail(403, 'Solo el organizador puede hacer esto.');
   switch (op.type) {
-    case 'login': return;
     case 'player': {
       const d = cleanPlayer(op.player);
       if (op.player.id) {
@@ -116,17 +118,17 @@ export function apply(s, op, who, now = Date.now()) {
   }
 }
 
-function play(s, op, who, now) {
+function play(s, op, role, now) {
+  const admin = role === 'admin';
   if (op.gid !== s.gid) fail(410, 'Ese resultado era de una partida anterior.');
-  if (!who.admin && s.phase !== 'live') fail(409, 'La partida no está en juego.');
+  if (!admin && s.phase !== 'live') fail(409, 'La partida no está en juego.');
   // Los celulares sin señal mandan tarde: gana la anotación más nueva de cada casillero.
   const stamp = (old) => {
-    if (who.admin) return Math.max(now, (old ?? 0) + 1);
+    if (admin) return Math.max(now, (old ?? 0) + 1);
     return Math.min(Number(op.t) || now, now);
   };
   if (op.type === 'score') {
     const p = s.players.find((x) => x.id === op.p) || fail(404, 'Ese jugador ya no está.');
-    if (!who.admin && p.line !== who.line) fail(403, `${p.name} no juega en tu línea.`);
     const h = int(op.hole, 1, 18, 'Hoyo inválido.');
     if (op.g !== null) int(op.g, 1, 12, 'El score va de 1 a 12.');
     const row = (s.scores[p.id] ??= {});
@@ -135,7 +137,7 @@ function play(s, op, who, now) {
     row[h] = { g: op.g ?? 0, t };
     return;
   }
-  const line = who.admin ? int(op.line, 1, MAX_LINES, 'Línea inválida.') : who.line;
+  const line = int(op.line, 1, MAX_LINES, 'Línea inválida.');
   const box = s[op.type];
   const old = box[line];
   const u = stamp(old?.u);
@@ -153,29 +155,34 @@ function play(s, op, who, now) {
 // store: { read() -> estado|null, update(fn) -> resultado de fn }
 // update entrega el estado con la fila bloqueada: dos líneas nunca se pisan.
 export async function handle(store, req, envPin) {
-  if (req.method === 'GET') return publicView((await store.read()) ?? { ...initial(), gid: '' });
-  const { auth, ops, setupPin } = req.body || {};
+  if (req.method === 'GET') {
+    const s = await store.read();
+    // Sin clave solo se sabe si la copa ya tiene organizador.
+    if (!req.key) return { hasAdmin: !!(s?.admin || envPin) };
+    const role = whoIs(s, req.key, envPin);
+    return reply(s ?? initial(), role);
+  }
+  const { ops, setupPin } = req.body || {};
   if (setupPin === undefined && (!Array.isArray(ops) || ops.length > 300)) fail(400, 'Pedido inválido.');
   return store.update((s) => {
-    let who; let results = [];
+    if (!s.keys) { s.keys = newKeys(); delete s.codes; }
     if (setupPin !== undefined) {
-      if (s.admin) fail(409, 'Ya hay un organizador. Entrá con el PIN.');
+      if (s.admin || envPin) fail(409, 'Ya hay un organizador. Entrá con tu PIN.');
       if (!/^\d{6,10}$/.test(String(setupPin))) fail(400, 'El PIN tiene que tener entre 6 y 10 números.');
+      if (Object.values(s.keys).includes(String(setupPin))) fail(400, 'Elegí otro PIN.');
       const salt = uid();
       s.admin = { salt, hash: hash(salt, String(setupPin)) };
-      who = { admin: true };
-    } else {
-      who = whoIs(s, auth, envPin);
-      results = ops.map((op) => {
-        try { apply(s, op, who); return { ok: true }; }
-        catch (e) {
-          if (!(e instanceof ApiError)) throw e;
-          return { ok: false, status: e.status, error: e.message };
-        }
-      });
+      return reply(s, 'admin');
     }
-    const out = { state: publicView(s), results, who };
-    if (who.admin) out.codes = s.codes;
-    return out;
+    const role = whoIs(s, req.key, envPin);
+    const results = ops.map((op) => {
+      try { apply(s, op, role); return { ok: true }; }
+      catch (e) {
+        if (!(e instanceof ApiError)) throw e;
+        return { ok: false, status: e.status, error: e.message };
+      }
+    });
+    return { ...reply(s, role), results };
   });
 }
+const reply = (s, role) => ({ role, state: publicView(s), ...(role === 'admin' && s.keys ? { keys: s.keys } : {}) });

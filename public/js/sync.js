@@ -2,19 +2,21 @@
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 
-export const db = { server: load('hc-state', null), queue: load('hc-queue', []), online: true, sending: false, codes: null, error: '' };
-export const auth = {
-  get pin() { return load('hc-pin', null); }, set pin(v) { save('hc-pin', v); },
-};
+export const db = { server: load('hc-state', null), queue: load('hc-queue', []), online: true, sending: false, keys: null, hasAdmin: null, error: '' };
+// Quién usa este teléfono: { key, role } con role admin, score o view.
+export const me = load('hc-me', { key: null, role: null });
+function setMe(key, role) { me.key = key; me.role = role; save('hc-me', me); }
+export function logout() { setMe(null, null); db.keys = null; db.server = null; save('hc-state', null); emit(); }
 const subs = new Set();
 export const onChange = (f) => subs.add(f);
 const emit = () => subs.forEach((f) => f());
 
-async function call(body) {
+async function call(body, key = me.key) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 12000);
   try {
-    const r = await fetch('/api', body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal } : { signal: ctl.signal, cache: 'no-store' });
+    const headers = { 'content-type': 'application/json', ...(key ? { 'x-clave': key } : {}) };
+    const r = await fetch('/api', { method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body), signal: ctl.signal, cache: 'no-store' });
     const d = await r.json();
     db.online = true;
     if (!r.ok) throw Object.assign(new Error(d.error || 'Algo falló. Probá de nuevo.'), { status: r.status });
@@ -25,7 +27,7 @@ async function call(body) {
     throw Object.assign(new Error('Sin conexión. Probá de nuevo cuando vuelva la señal.'), { offline: true });
   } finally { clearTimeout(timer); }
 }
-function take(s) { db.server = s; save('hc-state', s); }
+function take(d) { db.server = d.state; save('hc-state', d.state); if (d.keys) db.keys = d.keys; }
 
 // Lo que se muestra: lo del servidor más lo anotado en este teléfono que todavía no salió.
 export function view() {
@@ -41,20 +43,20 @@ export function view() {
 
 let seq = 0;
 export async function refresh() {
-  const n = ++seq;
+  const n = ++seq; const key = me.key;
   try {
-    const s = await call();
-    if (n === seq && !db.sending) take(s); // descarta respuestas viejas
-  } catch { /* se ve en el indicador */ }
+    const d = await call();
+    if (!key) db.hasAdmin = d.hasAdmin;
+    else if (n === seq && !db.sending && key === me.key) take(d); // descarta respuestas viejas
+  } catch (e) { if (e.status === 401 && key === me.key) { db.error = 'Tu clave ya no sirve. Pedile el link nuevo al organizador.'; logout(); } }
   emit();
 }
 
 // Anota ya en pantalla y manda en segundo plano.
-export function record(who, line, op) {
-  op = { ...op, gid: db.server.gid, t: Date.now() };
-  if (who.pin) op.line = line;
+export function record(line, op) {
+  op = { ...op, line, gid: db.server.gid, t: Date.now() };
   const cell = (x) => `${x.op.type}/${x.line}/${x.op.p && x.op.type === 'score' ? x.op.p : ''}/${x.op.hole ?? ''}`;
-  const item = { who, line, op, id: Math.random().toString(36).slice(2) };
+  const item = { key: me.key, line, op, id: Math.random().toString(36).slice(2) };
   db.queue = [...db.queue.filter((x) => cell(x) !== cell(item)), item];
   save('hc-queue', db.queue);
   emit();
@@ -64,11 +66,11 @@ export function record(who, line, op) {
 export async function flush() {
   if (db.sending || !db.queue.length) return;
   db.sending = true;
-  const who = db.queue[0].who;
-  const batch = db.queue.filter((x) => JSON.stringify(x.who) === JSON.stringify(who)).slice(0, 200);
+  const { key } = db.queue[0];
+  const batch = db.queue.filter((x) => x.key === key).slice(0, 200);
   let again = false;
   try {
-    const r = await call({ auth: who, ops: batch.map((x) => x.op) });
+    const r = await call({ ops: batch.map((x) => x.op) }, key);
     seq++;
     const drop = new Set(); db.error = '';
     batch.forEach((x, i) => {
@@ -79,10 +81,10 @@ export async function flush() {
     });
     db.queue = db.queue.filter((x) => !drop.has(x.id));
     save('hc-queue', db.queue);
-    take(r.state);
+    if (key === me.key) take(r);
     again = drop.size > 0 && db.queue.length > 0;
   } catch (e) {
-    if (e.status === 401) db.error = 'El código de la línea ya no sirve. Pedile el link nuevo al organizador.';
+    if (e.status === 401) db.error = 'Hay anotaciones sin enviar porque la clave cambió. Pedile ayuda al organizador.';
   }
   db.sending = false;
   emit();
@@ -90,23 +92,25 @@ export async function flush() {
 }
 
 // Acciones del organizador: necesitan conexión y esperan la respuesta.
-export async function admin(ops, pin = auth.pin) {
-  const r = await call({ auth: { pin }, ops });
+export async function admin(ops) {
+  const r = await call({ ops });
   seq++;
-  take(r.state); db.codes = r.codes;
+  take(r);
   emit();
   const bad = r.results.find((x) => !x.ok);
   if (bad) throw new Error(bad.error);
   return r;
 }
 export async function createAdmin(pin) {
-  const r = await call({ setupPin: pin });
-  seq++; take(r.state); db.codes = r.codes; auth.pin = pin; emit();
+  const r = await call({ setupPin: pin }, null);
+  seq++; setMe(pin, r.role); take(r); emit();
 }
-export async function checkCode(code) {
-  const r = await call({ auth: { code }, ops: [] });
-  seq++; take(r.state); emit();
-  return r.who.line;
+export async function login(key) {
+  const r = await call(null, key);
+  // El organizador recibe las claves para repartir también en la primera entrada.
+  seq++; db.error = ''; setMe(key, r.role); take(r); emit();
+  if (r.role === 'admin' && !r.keys) await admin([]);
+  return r.role;
 }
 
 const tick = () => { if (!document.hidden) { flush(); refresh(); } };

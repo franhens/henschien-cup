@@ -12,7 +12,7 @@ export default async (req) => {
       try { body = await req.json(); } catch { throw new ApiError(400, 'Pedido inválido.'); }
     } else if (req.method !== 'GET') throw new ApiError(405, 'Método no permitido.');
     store ??= pgStore(getDatabase().pool);
-    return json(await handle(store, { method: req.method, body }, Netlify.env.get('ADMIN_PIN')));
+    return json(await handle(store, { method: req.method, body, key: req.headers.get('x-clave') }, Netlify.env.get('ADMIN_PIN')));
   } catch (e) {
     if (e instanceof ApiError) return json({ error: e.message }, e.status);
     console.error(e);

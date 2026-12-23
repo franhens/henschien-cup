@@ -16,7 +16,7 @@ http.createServer(async (req, res) => {
   if (path === '/api') {
     let raw = ''; for await (const c of req) raw += c;
     let status = 200; let out;
-    try { out = await handle(store, { method: req.method, body: raw ? JSON.parse(raw) : null }, process.env.ADMIN_PIN); }
+    try { out = await handle(store, { method: req.method, body: raw ? JSON.parse(raw) : null, key: req.headers['x-clave'] }, process.env.ADMIN_PIN); }
     catch (e) { status = e instanceof ApiError ? e.status : 500; out = { error: e.message }; }
     res.writeHead(status, { 'content-type': 'application/json' }); return res.end(JSON.stringify(out));
   }
