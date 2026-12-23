@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que abra aunque no haya señal.
-const CACHE = 'copa-v2';
+const CACHE = 'copa-v3';
 const SHELL = ['/', '/app.css', '/js/app.js', '/js/scoring.js', '/js/sync.js', '/manifest.webmanifest', '/img/clubhouse.jpg', '/img/icon-192.png',
   ...[400, 500, 600].flatMap((w) => [`/fonts/oswald-latin-${w}-normal.woff2`, `/fonts/barlow-latin-${w}-normal.woff2`]),
   '/fonts/cormorant-garamond-latin-700-normal.woff2'];

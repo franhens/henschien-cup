@@ -54,24 +54,45 @@ function medalBoard(s, c) {
   <p class="note">${net ? 'Resultado contra el par con el handicap descontado hoyo a hoyo.' : 'Golpes reales contra el par, sin handicap.'} Tocá un jugador para ver su tarjeta.</p>`;
 }
 
+const pts = (n) => `${num(n)} punto${Math.abs(n - 1) < 1e-9 ? '' : 's'}`;
+// La diferencia primero, para que nadie tenga que restar.
+function duel(c) {
+  const [a, b] = c.teams;
+  if (!b) return '';
+  const d = a.total - b.total; const tie = Math.abs(d) < 1e-9; const A = TEAM_NAME[a.id]; const B = TEAM_NAME[b.id];
+  const won = c.finished && c.teamLead.length === 1;
+  const head = !c.anyScore ? '<b>Todavía no hay puntos</b>'
+    : tie ? (won ? `<span>Empate en puntos</span><b>Gana ${A}</b><p>Se definió por los últimos hoyos.</p>` : `<b>${c.finished ? 'Empate' : 'Van empatados'}</b>${c.finished ? '' : '<p>El próximo punto pasa al frente.</p>'}`)
+      : `<span>${A} ${c.finished ? 'ganó' : 'va ganando'} por</span><b>${pts(d)}</b>${c.finished ? '' : `<p>${B} necesita ${pts(d)} para empatar.</p>`}`;
+  const sides = TEAMS.map((id) => c.teams.find((t) => t.id === id)).filter(Boolean);
+  return `<section class="duel ${c.anyScore && (!tie || won) ? a.id : 'tie'}"><div>${head}</div>
+  <dl>${sides.map((t) => `<div class="${t.id}"><dt>${TEAM_NAME[t.id]}</dt><dd>${num(t.total)}</dd></div>`).join('')}</dl></section>`;
+}
+
 function teamBoard(s, c) {
   const adj = c.teams.some((t) => t.factor !== 1);
   const label = { ld: 'Long drive', ba: 'Best approach' };
   const firm = { ld: c.ld.firm, ba: c.ba.firm };
-  return `<div class="teams">${c.teams.map((t) => `<section class="team ${t.id}">
-    <header><h2>${TEAM_NAME[t.id]}</h2><strong>${num(t.total)}</strong></header>
+  return `${duel(c)}<div class="teams">${c.teams.map((t) => `<section class="team ${t.id}">
+    <header><h2>${TEAM_NAME[t.id]}</h2></header>
     <ul class="plain">${t.members.map((m) => `<li><button data-do="card" data-v="${m.p.id}"><b>${esc(m.p.name)}</b><span>${thru(m)}</span><em>${num(m.pts)}</em></button></li>`).join('')}
     ${t.factor !== 1 ? `<li class="extra"><b>Ajuste por jugar con ${t.members.length}</b><em>${t.adjusted - t.raw >= 0 ? '+' : ''}${num(t.adjusted - t.raw)}</em></li>` : ''}
     ${t.bonus.map((b) => `<li class="extra"><b>${label[b]}</b><span>${firm[b] ? '' : 'provisorio'}</span><em>+${BONUS}</em></li>`).join('')}</ul></section>`).join('')}</div>
   <p class="note">Puntos netos por hoyo: águila 3, birdie 2, par 1, bogey 0, doble o más −1.${adj ? ` Los equipos con menos jugadores se llevan a su equivalente de ${c.size}.` : ''}</p>`;
 }
 
+function teamDetail(c) {
+  const [a, b] = c.teams;
+  if (!b) return pts(a.total);
+  const d = a.total - b.total; const score = `${num(a.total)} a ${num(b.total)}`;
+  return Math.abs(d) < 1e-9 ? `Igualados ${score}` : `Por ${pts(d)}, ${score}`;
+}
 function prizeBoard(s, c) {
   const state = (firm) => (firm ? 'Definido' : 'Va ganando');
   const none = 'Todavía nadie';
   const rows = [
     ['Medal', names(c.medalLead), c.medalLead[0] && `Neto ${c.medalLead[0].net} (${rel(c.medalLead[0].netRel)})`, c.finished],
-    ['Equipo', c.teamLead.map((t) => TEAM_NAME[t.id]).join(' y '), c.teamLead[0] && `${num(c.teamLead[0].total)} puntos`, c.finished],
+    ['Equipo', c.teamLead.map((t) => TEAM_NAME[t.id]).join(' y '), c.teamLead[0] && teamDetail(c), c.finished],
     ['Mejor gross', names(c.grossLead), c.grossLead[0] && `Gross ${c.grossLead[0].gross} (${rel(c.grossLead[0].grossRel)})`, c.finished],
     [`Long drive, hoyo ${HOLE_LD}`, c.ld.player && esc(c.ld.player.name), c.ld.player && `${BONUS} puntos para ${TEAM_NAME[c.ld.player.team]}`, c.ld.firm],
     [`Best approach, hoyo ${HOLE_BA}`, c.ba.player && esc(c.ba.player.name), c.ba.player && `${meters(c.ba.cm)}, ${BONUS} puntos para ${TEAM_NAME[c.ba.player.team]}`, c.ba.firm],
