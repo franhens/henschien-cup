@@ -150,16 +150,13 @@ function play(s, op, who, now) {
   box[line] = claim;
 }
 
-// store: { read() -> {data, etag}|null, write(data, etag|null) -> boolean }
+// store: { read() -> estado|null, update(fn) -> resultado de fn }
+// update entrega el estado con la fila bloqueada: dos líneas nunca se pisan.
 export async function handle(store, req, envPin) {
-  if (req.method === 'GET') {
-    const cur = await store.read();
-    return publicView(cur?.data ?? { ...initial(), gid: '' });
-  }
+  if (req.method === 'GET') return publicView((await store.read()) ?? { ...initial(), gid: '' });
   const { auth, ops, setupPin } = req.body || {};
-  for (let i = 0; i < 12; i++) {
-    const cur = await store.read();
-    const s = cur ? structuredClone(cur.data) : initial();
+  if (setupPin === undefined && (!Array.isArray(ops) || ops.length > 300)) fail(400, 'Pedido inválido.');
+  return store.update((s) => {
     let who; let results = [];
     if (setupPin !== undefined) {
       if (s.admin) fail(409, 'Ya hay un organizador. Entrá con el PIN.');
@@ -168,7 +165,6 @@ export async function handle(store, req, envPin) {
       s.admin = { salt, hash: hash(salt, String(setupPin)) };
       who = { admin: true };
     } else {
-      if (!Array.isArray(ops) || ops.length > 300) fail(400, 'Pedido inválido.');
       who = whoIs(s, auth, envPin);
       results = ops.map((op) => {
         try { apply(s, op, who); return { ok: true }; }
@@ -180,9 +176,6 @@ export async function handle(store, req, envPin) {
     }
     const out = { state: publicView(s), results, who };
     if (who.admin) out.codes = s.codes;
-    if (cur && JSON.stringify(cur.data) === JSON.stringify(s)) return out;
-    if (await store.write(s, cur?.etag ?? null)) return out;
-    await new Promise((r) => setTimeout(r, 30 + Math.random() * 120 * (i + 1)));
-  }
-  fail(503, 'Hay muchos guardando a la vez. Probá de nuevo.');
+    return out;
+  });
 }

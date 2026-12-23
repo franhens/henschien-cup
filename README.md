@@ -7,7 +7,7 @@ Resultados en vivo para la copa: medal neto, equipos por puntos, mejor gross, lo
 2. No hay que cambiar nada: `netlify.toml` ya trae la configuración. Tocá **Deploy**.
 3. Apenas esté publicada, entrá a **Organizar** y creá tu PIN. El primero que entra es el organizador.
 
-Los datos se guardan en Netlify Blobs; no hace falta crear una base de datos.
+Los resultados se guardan en Netlify Database (Postgres). Netlify la crea sola en la primera publicación.
 Si te olvidás del PIN, creá en Netlify la variable de entorno `ADMIN_PIN` con uno nuevo (6 a 10 números) y volvé a publicar.
 
 ## El día de la copa

@@ -2,12 +2,12 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { handle, ApiError } from '../netlify/lib/core.mjs';
+import { handle, initial, ApiError } from '../netlify/lib/core.mjs';
 
-let mem = null; let tag = 0;
+let mem = null;
 const store = {
-  read: async () => mem && { data: structuredClone(mem), etag: String(tag) },
-  write: async (d, e) => { if ((mem ? String(tag) : null) !== e) return false; mem = structuredClone(d); tag++; return true; },
+  read: async () => mem,
+  update: async (fn) => { const s = structuredClone(mem ?? initial()); const r = fn(s); mem = s; return r; },
 };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const port = process.env.PORT || 8888;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { strokes, points, compute } from '../public/js/scoring.js';
-import { initial, apply, publicView, handle } from '../netlify/lib/core.mjs';
+import { initial, apply, publicView } from '../netlify/lib/core.mjs';
 
 const course = initial().course;
 const mk = (sizes, hcp = 0) => {
@@ -71,21 +71,4 @@ test('servidor: permisos, tope 12 y anotaciones viejas', () => {
   apply(s, { ...base, p: a.id, g: 7, t: 100 }, { line: 1 }, 1000);
   assert.equal(publicView(s).scores[a.id][0], 5);
   assert.ok(!JSON.stringify(publicView(s)).includes(s.codes[0]));
-});
-test('cuatro líneas guardando a la vez no se pisan', async () => {
-  let mem = null; let tag = 0; const wait = () => new Promise((r) => setTimeout(r, Math.random() * 10));
-  const store = {
-    read: async () => { await wait(); return mem && { data: structuredClone(mem), etag: `${tag}` }; },
-    write: async (d, e) => { await wait(); if ((mem ? `${tag}` : null) !== e) return false; mem = structuredClone(d); tag++; return true; },
-  };
-  const post = (body) => handle(store, { method: 'POST', body });
-  await post({ setupPin: '123456' });
-  const auth = { pin: '123456' };
-  await post({ auth, ops: [1, 2, 3, 4].map((l) => ({ type: 'player', player: { name: `J${l}`, hcp: 0, line: l, team: 'azul' } })) });
-  const r = await post({ auth, ops: [{ type: 'phase', phase: 'live' }] });
-  for (let h = 1; h <= 5; h++) {
-    await Promise.all(r.state.players.map((p) => post({ auth: { code: r.codes[p.line - 1] }, ops: [{ type: 'score', gid: r.state.gid, p: p.id, hole: h, g: 4, t: Date.now() }] })));
-  }
-  const s = await handle(store, { method: 'GET' });
-  for (const p of s.players) assert.deepEqual(s.scores[p.id].slice(0, 5), [4, 4, 4, 4, 4]);
 });
