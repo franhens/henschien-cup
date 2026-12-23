@@ -47,6 +47,11 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 
 .lineup{padding-top:0}
 
+/* Botones de la portada */
+.doors{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:auto;padding:20px 18px calc(14px + env(safe-area-inset-bottom))}
+.doors .btn{margin:0;min-height:58px;border:0}.doors .go{grid-column:1/-1;min-height:66px;font-size:19px}
+.doors .note{grid-column:1/-1;border-radius:14px}
+
 /* Tabla de medal y gross */
 .ranking{margin:0 12px;border:2px solid var(--line);border-radius:18px;overflow:hidden}
 .cols,.board li button{display:grid;grid-template-columns:40px minmax(0,1fr) 44px 58px;align-items:center;gap:8px;width:100%;padding:0 12px 0 10px}
@@ -82,13 +87,21 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .team li em{flex:none;font:800 21px var(--font)}
 .team .extra{background:var(--ice)}.team .extra b{font-size:14px;font-weight:600;white-space:normal}.team .extra em{font-size:18px}
 
-/* Premios */
-.prizes li{position:relative;padding:18px;border-bottom:1px solid var(--line);border-left:var(--cross) solid var(--line)}
-.prizes .firm{border-left-color:var(--red)}
-.prizes h2{font:600 15px/1.3 var(--font);color:var(--soft)}
-.prizes .big{font:800 23px/1.25 var(--font);margin:2px 0;padding-right:90px;overflow-wrap:anywhere}
-.tag{position:absolute;right:18px;top:18px;font-size:14px;color:var(--soft)}
-.firm .tag{color:var(--red);font-weight:600}
+/* Winners */
+.prizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}
+.prize{display:flex;flex-direction:column;padding:14px;border:2px solid var(--line);border-radius:18px}
+.prize header{display:flex;align-items:center;gap:9px;min-height:36px;margin-bottom:10px;color:var(--soft)}
+.prize header svg{flex:none;width:36px;height:36px;padding:7px;border-radius:50%;background:var(--ice);color:var(--navy)}
+.prize h2{font-size:14.5px;font-weight:700;line-height:1.2}.prize h2 small{display:block;font-size:12.5px;font-weight:500}
+.prize .big{font:800 21px/1.2 var(--font);overflow-wrap:anywhere}.prize .none{font-size:16px;font-weight:600;color:var(--soft)}
+.prize .detail{margin:3px 0 12px;font-size:14.5px;line-height:1.35}
+.status{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;height:28px;margin-top:auto;padding:0 11px;border-radius:14px;background:var(--ice);font-size:13px;font-weight:600}
+.status svg{width:14px;height:14px;stroke-width:3}.status.firm{background:var(--red);color:#fff}
+.prize.wide{grid-column:1/-1;padding:18px;border:0;background:var(--navy);color:#fff}.prize.wide.rojo{background:var(--red)}
+.prize.wide.tie{background:var(--ice);color:var(--navy)}
+.prize.wide header{color:inherit}.prize.wide header svg{background:#fff}.prize.wide h2{font-size:17px}
+.prize.wide .big{font-size:38px;font-weight:900;line-height:1.1}.prize.wide .none{font-size:20px;color:inherit}.prize.wide .detail{font-size:16px}
+.prize.wide .status{background:#fff;color:var(--navy)}
 
 /* Navegación */
 .fab{position:fixed;z-index:3;right:max(16px,calc(50vw - 264px));bottom:calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 20px 8px 16px;border-radius:28px;background:var(--red);color:#fff;text-decoration:none;font-weight:700;line-height:1.15;box-shadow:0 4px 14px rgba(0,32,91,.35)}
@@ -143,14 +156,19 @@ fieldset{margin:16px 0}
 .pad h2+p{margin:6px 0 4px}
 
 /* Tarjetas por línea */
-.linecard header{display:flex;justify-content:space-between;align-items:baseline;padding:20px 18px 8px}.linecard header span{color:var(--soft)}
-.grid{overflow-x:auto;border-top:3px solid var(--navy)}
-.grid table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
-.grid th,.grid td{min-width:36px;height:44px;padding:0 3px;text-align:center;border-bottom:1px solid var(--line);font-weight:400}
-.grid th:first-child{position:sticky;left:0;z-index:1;background:#fff;text-align:left;padding:0 10px 0 18px;border-right:2px solid var(--navy);min-width:136px;max-width:150px}
-.grid thead th{height:32px;font-weight:600;font-size:15px}.grid .par{color:var(--soft)}.grid .par td,.grid .par th{height:32px}
-.grid th button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;font-weight:600;line-height:1.15;overflow-wrap:anywhere}
-.grid td b{font-weight:600}.grid td:nth-last-child(-n+3){min-width:50px}
+.linecard{margin:0 12px 12px;border:2px solid var(--line);border-radius:18px;overflow:hidden}
+.linecard header{display:flex;justify-content:space-between;align-items:center;padding:9px 10px 9px 14px;background:var(--navy);color:#fff}
+.linecard h2{font-size:17px}.linecard header span{padding:4px 12px;border-radius:14px;background:#fff;color:var(--navy);font-size:13px;font-weight:700}
+.linecard table{width:100%;table-layout:fixed;border-collapse:collapse}
+.linecard th,.linecard td{padding:0;height:46px;text-align:center;font-size:15px;font-weight:600}
+.linecard tr>:first-child{width:25%;text-align:left;padding-left:12px}.linecard tr>:last-child{width:11%;padding-right:5px}
+.linecard thead th{height:32px;background:var(--ice);font-size:13px;font-weight:700}.linecard .par>*{height:28px;color:var(--soft);font-size:13px;font-weight:500;background:var(--ice)}
+.linecard thead .now{color:#fff;background:var(--red);border-radius:9px}
+.linecard tbody tr{border-top:1px solid var(--line)}.linecard td i{color:var(--line);font-style:normal}
+.linecard th button{display:flex;align-items:center;gap:6px;width:100%;min-height:46px}.linecard th b{min-width:0;font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linecard .chip{width:9px;height:9px}.linecard td b{font-weight:800}
+.linecard .mk,.key .mk{width:min(25px,6.9vw);height:min(25px,6.9vw)}
+.key{display:flex;flex-wrap:wrap;gap:8px 14px;padding:4px 18px 0;font-size:13px;color:var(--soft)}.key span{display:flex;align-items:center;gap:6px}.key i{font-style:normal;font-size:13px}
 
 /* Panel */
 .shade{position:fixed;inset:0;background:rgba(0,20,60,.6);z-index:9}

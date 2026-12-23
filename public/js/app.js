@@ -21,6 +21,9 @@ const I = {
   ok: icon('<path d="m4.5 12.5 5 5 10-11"/>'), up: icon('<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>'),
   off: icon('<path d="M4 4l16 16M4.5 9.5A12 12 0 0 1 8 7.4M12 6.5a12 12 0 0 1 7.5 3M8 13.6a6 6 0 0 1 2.6-1.4M12 18h.01"/>'),
   out: icon('<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>'),
+  cup: icon('<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v1.500A3.500 3.500 0 0 0 7.500 11M17 6h3v1.500a3.500 3.500 0 0 1-3.500 3.500M12 15v5M8.500 20h7"/>'),
+  medal: icon('<circle cx="12" cy="15" r="5"/><path d="M8.500 11 6 4M15.500 11 18 4M10 4l2 5 2-5"/>'), flag: icon('<path d="M7 21V3l10 4-10 4M4 21h9"/>'),
+  drive: icon('<path d="M3 18C7 8 13 6 20 7M16 3.500 20.500 7 17 11"/><circle cx="4" cy="19" r="1.500"/>'), pin: icon('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>'),
   pen: icon('<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>'),
 };
 const homeLink = `<a href="#/" aria-label="Inicio">${I.home}</a>`;
@@ -62,16 +65,23 @@ function lineup(s) {
     ${s.players.filter((p) => p.line === l).map((p) => `<li>${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span></li>`).join('')}</ul></section>`).join('')}</div>`;
 }
 
+// Tarjetas por línea, de a 9 hoyos: entran en el ancho del celular sin deslizar.
 function lineBoard(s, c) {
-  return linesOf(s).map((l) => {
-    const ms = c.stats.filter((x) => x.p.line === l);
-    const open = Array.from({ length: 18 }, (_, i) => i).find((i) => ms.some((m) => !m.holes[i].gross));
-    const where = open === undefined ? 'Terminó' : ms.some((m) => m.played) ? `Juega el hoyo ${open + 1}` : 'Todavía no salió';
+  const open = Object.fromEntries(linesOf(s).map((l) => [l, openHole(s, l)]));
+  const half = ui.half ?? (Object.values(open).every((h) => h === 0 || h > 9) ? 1 : 0);
+  const from = half * 9; const total = (k, hs) => hs.reduce((x, h) => x + (h[k] || 0), 0);
+  return `<div class="seg" role="group" aria-label="Hoyos">
+    <button data-do="half" data-v="0" aria-pressed="${!half}">Ida, 1 a 9</button><button data-do="half" data-v="1" aria-pressed="${!!half}">Vuelta, 10 a 18</button></div>
+  ${linesOf(s).map((l) => {
+    const ms = c.stats.filter((x) => x.p.line === l); const pars = s.course.par.slice(from, from + 9);
+    const where = !open[l] ? 'Terminó' : ms.some((m) => m.played) ? `Hoyo ${open[l]}` : 'Sin salir';
     return `<section class="linecard"><header><h2>Línea ${l}</h2><span>${where}</span></header>
-    <div class="grid"><table><thead><tr><th>Hoyo</th>${s.course.par.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>Gross</th><th>Neto</th><th>Pts</th></tr></thead>
-    <tbody><tr class="par"><th>Par</th>${s.course.par.map((v) => `<td>${v}</td>`).join('')}<td>${s.course.par.reduce((x, y) => x + y)}</td><td></td><td></td></tr>
-    ${ms.map((m) => `<tr><th><button data-do="card" data-v="${m.p.id}">${chip(m.p.team)}${esc(m.p.name)}</button></th>${m.holes.map((h) => `<td>${h.gross ? `<span class="mk ${mark(h.gross - h.par)}">${h.gross}</span>` : ''}</td>`).join('')}<td><b>${m.played ? m.gross : ''}</b></td><td><b>${m.played ? m.net : ''}</b></td><td><b>${m.played ? num(m.pts) : ''}</b></td></tr>`).join('')}</tbody></table></div></section>`;
-  }).join('') + '<p class="note">Deslizá cada tarjeta para ver los 18 hoyos. Tocá un jugador para ver su detalle.</p>';
+    <table><thead><tr><th>Hoyo</th>${pars.map((_, i) => `<th class="${from + i + 1 === open[l] && ms.some((m) => m.played) ? 'now' : ''}">${from + i + 1}</th>`).join('')}<th>Tot</th></tr>
+    <tr class="par"><th>Par</th>${pars.map((v) => `<td>${v}</td>`).join('')}<td>${pars.reduce((x, y) => x + y)}</td></tr></thead>
+    <tbody>${ms.map((m) => { const hs = m.holes.slice(from, from + 9); return `<tr><th><button data-do="card" data-v="${m.p.id}" aria-label="Ver la tarjeta de ${esc(m.p.name)}">${chip(m.p.team)}<b>${esc(m.p.name)}</b></button></th>${hs.map((h) => `<td>${h.gross ? `<span class="mk ${mark(h.gross - h.par)}">${h.gross}</span>` : '<i>·</i>'}</td>`).join('')}<td><b>${total('gross', hs) || ''}</b></td></tr>`; }).join('')}</tbody></table></section>`;
+  }).join('')}
+  <div class="key"><span><i class="mk eagle">2</i>Águila</span><span><i class="mk birdie">3</i>Birdie</span><span><i class="mk bogey">5</i>Bogey</span><span><i class="mk double">6</i>Doble o más</span></div>
+  <p class="note">Tocá un jugador para ver su tarjeta completa, con neto y puntos.</p>`;
 }
 
 function medalBoard(s, c) {
@@ -122,16 +132,17 @@ function teamDetail(c) {
   return Math.abs(d) < 1e-9 ? `Igualados ${score}` : `Por ${pts(d)}, ${score}`;
 }
 function prizeBoard(s, c) {
-  const state = (firm) => (firm ? 'Definido' : 'Va ganando');
-  const none = 'Todavía nadie';
-  const rows = [
-    ['Medal', names(c.medalLead), c.medalLead[0] && `Neto ${c.medalLead[0].net} (${rel(c.medalLead[0].netRel)})`, c.finished],
-    ['Equipo', c.teamLead.map((t) => TEAM_NAME[t.id]).join(' y '), c.teamLead[0] && teamDetail(c), c.finished],
-    ['Mejor gross', names(c.grossLead), c.grossLead[0] && `Gross ${c.grossLead[0].gross} (${rel(c.grossLead[0].grossRel)})`, c.finished],
-    [`Long drive, hoyo ${HOLE_LD}`, c.ld.player && esc(c.ld.player.name), c.ld.player && `${BONUS} puntos para ${TEAM_NAME[c.ld.player.team]}`, c.ld.firm],
-    [`Best approach, hoyo ${HOLE_BA}`, c.ba.player && esc(c.ba.player.name), c.ba.player && `${meters(c.ba.cm)}, ${BONUS} puntos para ${TEAM_NAME[c.ba.player.team]}`, c.ba.firm],
-  ];
-  return `<ul class="prizes plain">${rows.map(([t, who, d, firm]) => `<li class="${firm && who ? 'firm' : ''}"><h2>${t}</h2><p class="big">${who || (firm ? 'Desierto' : none)}</p>${who ? `<p>${d}</p><span class="tag">${state(firm)}</span>` : ''}</li>`).join('')}</ul>`;
+  const status = (firm) => `<span class="status ${firm ? 'firm' : ''}">${firm ? `${I.ok}Definido` : 'Va ganando'}</span>`;
+  const card = (cls, ic, title, who, detail, firm) => `<section class="prize ${cls}"><header>${ic}<h2>${title}</h2></header>
+    <p class="big ${who ? '' : 'none'}">${who || (firm ? 'Desierto' : 'Todavía nadie')}</p>${who ? `<p class="detail">${detail}</p>${status(firm)}` : ''}</section>`;
+  const m = c.medalLead[0]; const g = c.grossLead[0]; const t = c.teamLead[0];
+  const teamWho = c.teamLead.length > 1 ? (c.finished ? 'Empate' : 'Empatados') : t ? TEAM_NAME[t.id] : '';
+  return `<div class="prizes">
+  ${card(`wide ${c.teamLead.length === 1 ? t.id : 'tie'}`, I.cup, 'Ryder', teamWho, t && teamDetail(c), c.finished)}
+  ${card('', I.medal, 'Medal', names(c.medalLead), m && `Neto ${m.net} (${rel(m.netRel)})`, c.finished)}
+  ${card('', I.flag, 'Mejor gross', names(c.grossLead), g && `Gross ${g.gross} (${rel(g.grossRel)})`, c.finished)}
+  ${card('', I.drive, `Long drive<small>Hoyo ${HOLE_LD}</small>`, c.ld.player && esc(c.ld.player.name), c.ld.player && `+${BONUS} para ${TEAM_NAME[c.ld.player.team]}`, c.ld.firm)}
+  ${card('', I.pin, `Best approach<small>Hoyo ${HOLE_BA}</small>`, c.ba.player && esc(c.ba.player.name), c.ba.player && `${meters(c.ba.cm)}<br>+${BONUS} para ${TEAM_NAME[c.ba.player.team]}`, c.ba.firm)}</div>`;
 }
 
 const mark = (d) => (d <= -2 ? 'eagle' : d === -1 ? 'birdie' : d === 1 ? 'bogey' : d >= 2 ? 'double' : '');
@@ -309,7 +320,7 @@ addEventListener('hashchange', () => { closeSheet(); render(); scrollTo(0, 0); }
 
 const force = () => { document.activeElement?.blur?.(); render(); };
 const actions = {
-  mode: (v) => { ui.mode = v; render(); },
+  mode: (v) => { ui.mode = v; render(); }, half: (v) => { ui.half = +v; render(); },
   card: (v) => openSheet(cardSheet(v)), hole: (v) => { ui.hole = +v; render(); scrollTo(0, 0); },
   close: closeSheet, pad: (v) => openSheet(padSheet(v)),
   score(v, el) {
