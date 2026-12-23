@@ -62,7 +62,7 @@ function duel(c) {
   const d = a.total - b.total; const tie = Math.abs(d) < 1e-9; const A = TEAM_NAME[a.id]; const B = TEAM_NAME[b.id];
   const won = c.finished && c.teamLead.length === 1;
   const head = !c.anyScore ? '<b>Todavía no hay puntos</b>'
-    : tie ? (won ? `<span>Empate en puntos</span><b>Gana ${A}</b><p>Se definió por los últimos hoyos.</p>` : `<b>${c.finished ? 'Empate' : 'Van empatados'}</b>${c.finished ? '' : '<p>El próximo punto pasa al frente.</p>'}`)
+    : tie ? (won ? `<span>Empate en puntos</span><b>Gana ${A}</b><p>Se definió por los últimos hoyos.</p>` : `<b>${c.finished ? 'Empate' : 'Empatados'}</b>${c.finished ? '' : '<p>El próximo punto pasa al frente.</p>'}`)
       : `<span>${A} ${c.finished ? 'ganó' : 'va ganando'} por</span><b>${pts(d)}</b>${c.finished ? '' : `<p>${B} necesita ${pts(d)} para empatar.</p>`}`;
   const sides = TEAMS.map((id) => c.teams.find((t) => t.id === id)).filter(Boolean);
   return `<section class="duel ${c.anyScore && (!tie || won) ? a.id : 'tie'}"><div>${head}</div>
