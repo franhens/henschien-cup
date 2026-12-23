@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que abra aunque no haya señal.
-const CACHE = 'copa-v21';
-const SHELL = ['/', '/app.css', '/js/app.js', '/js/scoring.js', '/js/sync.js', '/manifest.webmanifest', '/img/clubhouse.jpg', '/img/icon-192.png',
+const CACHE = 'copa-v22';
+const SHELL = ['/', '/app.css', '/js/app.js', '/js/scoring.js', '/js/sync.js', '/manifest.webmanifest', '/img/clubhouse.jpg', '/img/copa-192.png',
   '/fonts/public-sans.woff2', '/fonts/cormorant.woff2'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); });
 self.addEventListener('activate', (e) => e.waitUntil(
