@@ -45,7 +45,7 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .doors{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 18px}
 .lineup{padding-top:0}
 
-/* Tablero: la cruz nórdica arma la grilla. El líder juega sobre el rojo. */
+/* Tablero */
 .board{list-style:none;position:relative}
 .board li{background:linear-gradient(90deg,transparent 52px,var(--navy) 52px,var(--navy) calc(52px + var(--cross)),transparent 0);border-bottom:1px solid var(--line)}
 .board li button{display:grid;grid-template-columns:52px 1fr auto 62px;align-items:center;width:100%;min-height:68px;padding-right:16px}
@@ -56,16 +56,10 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .board .tot{font:500 16px var(--font);color:var(--soft)}
 .board .rel{font:800 24px var(--font);text-align:right}
 .rel.under{color:var(--red)}
-.board .lead{color:#fff;border:0;background:linear-gradient(90deg,transparent 46px,#fff 46px,#fff 52px,var(--navy) 52px,var(--navy) calc(52px + var(--cross)),#fff 0,#fff calc(58px + var(--cross)),transparent 0),var(--red)}
-.board .lead button{min-height:80px}
-.board .lead .who{padding-left:calc(var(--cross) + 20px)}
-.board .lead .who b{font-size:20px}.board .lead small,.board .lead .tot,.board .lead .rel{color:#fff}
-.board .lead .rel{font-size:30px}
-.board .lead+li:not(.lead){border-top:6px solid #fff;box-shadow:inset 0 var(--cross) var(--navy);padding-top:calc(var(--cross) + 6px)}
+.board .lead .pos{color:var(--red)}
 
 .chip{display:inline-block;flex:none;width:14px;height:14px;border:2px solid var(--navy);background:#fff}
 .chip.azul{background:var(--navy)}.chip.rojo{background:var(--red);border-color:var(--red)}
-.lead .chip{border-color:#fff}
 
 /* Equipos */
 .duel{text-align:center;margin-bottom:6px}
@@ -166,6 +160,7 @@ fieldset{margin:16px 0}
 /* Panel */
 .shade{position:fixed;inset:0;background:rgba(0,20,60,.6);z-index:9}
 .panel{position:fixed;z-index:10;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:560px;max-height:92dvh;overflow:auto;background:#fff;padding:22px 18px calc(18px + env(safe-area-inset-bottom));border-top:8px solid var(--red);outline:0}
+.panel.enter{animation:up .18s ease-out}@keyframes up{from{transform:translate(-50%,40%)}}
 .panel h2{font-size:23px;padding-right:50px;display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
 .panel>p{margin:6px 0 12px}.panel .note{padding:0}
 .x{position:absolute;right:8px;top:8px;width:50px;height:50px;font-size:34px;line-height:1;text-align:center}
@@ -186,4 +181,4 @@ fieldset{margin:16px 0}
 .edit input{height:44px!important;margin:3px auto!important;width:84px!important;text-align:center}
 #toast{position:fixed;width:max-content;max-width:90vw;left:50%;top:18px;transform:translate(-50%,-90px);background:var(--navy);color:#fff;padding:12px 20px;font-weight:600;z-index:20;transition:transform .2s;visibility:hidden}
 #toast.on{transform:translate(-50%,0);visibility:visible}
-@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(prefers-reduced-motion:reduce){.panel.enter{animation:none}#toast{transition:none}}

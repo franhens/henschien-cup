@@ -271,8 +271,9 @@ function confirmSheet(title, text, label, fn, danger) {
 /* ---------- Interacción ---------- */
 let lastFocus = null;
 function openSheet(html) {
+  const fresh = !$('#sheet').innerHTML;
   if (!$('#sheet').innerHTML) lastFocus = document.activeElement?.dataset?.do ? { ...document.activeElement.dataset } : null;
-  $('#sheet').innerHTML = `<div class="shade" data-do="close"></div><div class="panel" role="dialog" aria-modal="true" tabindex="-1"><button class="x" data-do="close" aria-label="Cerrar">×</button>${html}</div>`;
+  $('#sheet').innerHTML = `<div class="shade" data-do="close"></div><div class="panel${fresh ? ' enter' : ''}" role="dialog" aria-modal="true" tabindex="-1"><button class="x" data-do="close" aria-label="Cerrar">×</button>${html}</div>`;
   document.body.classList.add('locked'); $('#sheet .panel').focus({ preventScroll: true });
 }
 function closeSheet() {
@@ -313,7 +314,9 @@ const actions = {
     const g = +v || null;
     record(ui.line, { type: 'score', p: el.dataset.p, hole: ui.hole, g });
     const s = view(); const next = g && s.players.filter((p) => p.line === ui.line).find((p) => !s.scores[p.id][ui.hole - 1]);
-    if (next) openSheet(padSheet(next.id)); else closeSheet();
+    // Cierra, deja ver el score anotado y abre el del jugador siguiente.
+    closeSheet();
+    if (next) { const { hole } = ui; const { line } = ui; ui.next = setTimeout(() => { if (route().name === 'marker' && ui.hole === hole && ui.line === line && !$('#sheet').innerHTML) openSheet(padSheet(next.id)); }, 450); }
   },
   claim: (v) => openSheet(claimSheet(v, ui.line)),
   player: (v) => openSheet(playerSheet(v)), course: () => openSheet(courseSheet()),
@@ -331,7 +334,7 @@ const actions = {
   logout: () => confirmSheet('¿Salir?', 'Para volver a entrar vas a necesitar el PIN.', 'Salir', async () => { logout(); location.hash = '#/'; }),
   async yes(_, el) { el.disabled = true; try { await ui.confirm(); closeSheet(); } catch (e) { el.disabled = false; $('#sheet .err').textContent = e.message; } },
 };
-document.addEventListener('click', (e) => { const el = e.target.closest('[data-do]'); if (el) actions[el.dataset.do](el.dataset.v, el); });
+document.addEventListener('click', (e) => { clearTimeout(ui.next); const el = e.target.closest('[data-do]'); if (el) actions[el.dataset.do](el.dataset.v, el); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 document.addEventListener('focusout', () => setTimeout(() => { if (ui.stale && !document.activeElement?.matches('input')) { ui.stale = false; render(); } }, 200));
 
