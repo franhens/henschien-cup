@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 
 const PAR = [4, 3, 4, 4, 5, 5, 3, 4, 4, 5, 4, 3, 4, 4, 5, 3, 4, 4];
 const SI = [1, 13, 17, 11, 7, 9, 15, 3, 5, 18, 10, 14, 12, 6, 2, 16, 8, 4];
-const TEAMS = ['azul', 'blanco', 'rojo'];
+const TEAMS = ['azul', 'rojo'];
 const MAX_LINES = 6;
 const MAX_PLAYERS = 24;
 

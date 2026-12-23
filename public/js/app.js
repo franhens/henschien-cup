@@ -191,14 +191,15 @@ function organizer(s) {
 
 function playerSheet(id) {
   const s = db.server; const p = s.players.find((x) => x.id === id);
-  const next = p || { name: '', hcp: '', line: ui.lastLine || 1, team: TEAMS[s.players.length % 3] };
+  const size = (t) => s.players.filter((x) => x.team === t).length;
+  const next = p || { name: '', hcp: '', line: ui.lastLine || 1, team: TEAMS.reduce((a, t) => (size(t) < size(a) ? t : a)) };
   const radio = (n, v, label, on) => `<label><input type="radio" name="${n}" value="${v}" ${on ? 'checked' : ''} required><span>${label}</span></label>`;
   return `<h2>${p ? 'Editar jugador' : 'Agregar jugador'}</h2><form data-form="player" data-id="${p?.id || ''}">
   <label>Nombre<input name="name" maxlength="30" autocomplete="off" value="${esc(next.name)}" required></label>
   <label>Handicap de juego<input name="hcp" inputmode="numeric" autocomplete="off" value="${next.hcp}" required></label>
   <p class="small">El que le corresponde en Miramar, sin decimales.</p>
   <fieldset><legend>Línea</legend><div class="opts six">${[1, 2, 3, 4, 5, 6].map((n) => radio('line', n, n, n === next.line)).join('')}</div></fieldset>
-  <fieldset><legend>Equipo</legend><div class="opts three">${TEAMS.map((t) => radio('team', t, chip(t) + TEAM_NAME[t], t === next.team)).join('')}</div></fieldset>
+  <fieldset><legend>Equipo</legend><div class="opts two">${TEAMS.map((t) => radio('team', t, chip(t) + TEAM_NAME[t], t === next.team)).join('')}</div></fieldset>
   <p class="err" role="alert"></p><button class="btn primary">${p ? 'Guardar cambios' : 'Guardar jugador'}</button>
   ${p ? '<button type="button" class="btn danger" data-do="remove" data-v="' + p.id + '">Quitar jugador</button>' : ''}</form>`;
 }

@@ -3,8 +3,8 @@ export const MAX_GROSS = 12;
 export const HOLE_LD = 5;
 export const HOLE_BA = 16;
 export const BONUS = 2;
-export const TEAMS = ['azul', 'blanco', 'rojo'];
-export const TEAM_NAME = { azul: 'Azul', blanco: 'Blanco', rojo: 'Rojo' };
+export const TEAMS = ['azul', 'rojo'];
+export const TEAM_NAME = { azul: 'Azul', rojo: 'Rojo' };
 
 // Golpes que recibe un jugador en un hoyo según su handicap de juego.
 export function strokes(hcp, si) {
