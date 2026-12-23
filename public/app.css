@@ -91,8 +91,8 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .firm .tag{color:var(--red);font-weight:600}
 
 /* Navegación */
-.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:3}
-.nav a{height:52px;display:grid;place-items:center;text-decoration:none;font-weight:700;border:2px solid var(--navy)}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:grid;grid-auto-flow:column;grid-auto-columns:auto;gap:8px;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:3}
+.nav a{height:52px;padding:0 6px;font-size:15px;display:grid;place-items:center;text-decoration:none;font-weight:700;border:2px solid var(--navy)}
 .nav [aria-current]{background:var(--navy);color:#fff}
 
 /* Botones y formularios */

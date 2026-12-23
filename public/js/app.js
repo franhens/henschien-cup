@@ -45,7 +45,7 @@ const top = (t) => `<header class="top">${homeLink}<h1 class="title">${t}</h1></
 // Admin: tres botones. Marker: dos. Quien solo mira: ninguno.
 const nav = (on) => {
   if (!me.role) return '';
-  const links = [['board', '#/medal', 'Tablero'], ['marker', '#/marker', 'Anotar'], ...(me.role === 'admin' ? [['admin', '#/admin', 'Organizar']] : [])];
+  const links = [['board', '#/medal', 'Leaderboard'], ['marker', '#/marker', 'Anotar'], ...(me.role === 'admin' ? [['admin', '#/admin', 'Organizar']] : [])];
   return `<p class="note session">Entraste como ${me.role === 'admin' ? 'admin' : 'marker'}. <button data-do="logout">Salir</button></p>
   <nav class="nav" aria-label="Principal">${links.map(([k, h, t]) => `<a href="${h}" ${on === k ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 };
@@ -158,7 +158,7 @@ function pickLine(s) {
 
 function scoring(s, line) {
   const ps = s.players.filter((p) => p.line === line);
-  const wrap = (x) => `<div class="bar"><a href="#/medal">${I.list}Tablero</a><button data-do="line" data-v="0"><b>Línea ${line}</b><span>${I.swap}Cambiar</span></button>${syncTag()}</div>${x}${nav('marker')}`;
+  const wrap = (x) => `<div class="bar"><a href="#/medal">${I.list}Leaderboard</a><button data-do="line" data-v="0"><b>Línea ${line}</b><span>${I.swap}Cambiar</span></button>${syncTag()}</div>${x}${nav('marker')}`;
   if (s.phase === 'setup') return wrap(`<main class="pad"><h2>La partida todavía no empezó</h2><p>Dejá esta pantalla abierta: cuando el admin toque “Comenzar”, vas a poder anotar acá.</p><ul class="plain line">${ps.map((p) => `<li>${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span></li>`).join('')}</ul></main>`);
   if (!ps.length) return wrap('<main class="pad"><h2>Esta línea no tiene jugadores</h2><p>El admin los puede sumar.</p></main>');
   const full = (h) => ps.every((p) => s.scores[p.id][h - 1]);
@@ -326,7 +326,7 @@ const actions = {
   phase(v) {
     const s = view(); const from = s.phase;
     if (from === 'done') return confirmSheet('¿Reabrir la partida?', 'Las líneas van a poder anotar de nuevo.', 'Reabrir la partida', () => admin([{ type: 'phase', phase: v }]));
-    if (v === 'live') return confirmSheet('¿Comenzar la partida?', `${s.players.length} jugadores en ${linesOf(s).length} línea${linesOf(s).length > 1 ? 's' : ''}. Desde ahora cada línea puede anotar y el tablero queda en vivo.`, 'Comenzar la partida', () => admin([{ type: 'phase', phase: v }]));
+    if (v === 'live') return confirmSheet('¿Comenzar la partida?', `${s.players.length} jugadores en ${linesOf(s).length} línea${linesOf(s).length > 1 ? 's' : ''}. Desde ahora cada línea puede anotar y el leaderboard queda en vivo.`, 'Comenzar la partida', () => admin([{ type: 'phase', phase: v }]));
     const miss = compute(s).stats.filter((x) => !x.complete).map((x) => esc(x.p.name));
     confirmSheet('¿Terminar la partida?', miss.length ? `Les faltan hoyos a ${miss.join(', ')}: si terminás ahora, no compiten por medal ni mejor gross.` : 'Todas las tarjetas están completas. Los premios quedan definidos.', 'Terminar la partida', () => admin([{ type: 'phase', phase: v }]));
   },
