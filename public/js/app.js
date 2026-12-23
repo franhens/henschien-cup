@@ -29,13 +29,24 @@ function cover(s) {
   };
   return `<header class="hero"><h1>Henschien <span>Cup</span></h1><p>${when}</p></header>${offline()}
   <nav class="menu" aria-label="Resultados">${TABS.map(([k, t]) => `<a href="#/${k}"><b>${t}</b><span>${now[k]}</span><i aria-hidden="true">›</i></a>`).join('')}</nav>
-  <div class="doors"><a class="btn primary" href="#/marker">Marker</a><a class="btn" href="#/admin">Admin</a></div>`;
+  ${me.role ? nav('') : '<div class="doors"><a class="btn primary" href="#/marker">Marker</a><a class="btn" href="#/admin">Admin</a></div>'}`;
 }
 
+const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {
+  home: icon('<path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8"/>'), list: icon('<path d="M4 6h3M4 12h3M4 18h3M11 6h9M11 12h9M11 18h9"/>'),
+  ok: icon('<path d="m4.5 12.5 5 5 10-11"/>'), up: icon('<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>'),
+  off: icon('<path d="M4 4l16 16M4.5 9.5A12 12 0 0 1 8 7.4M12 6.5a12 12 0 0 1 7.5 3M8 13.6a6 6 0 0 1 2.6-1.4M12 18h.01"/>'), swap: icon('<path d="M7 4 3.5 7.5 7 11M3.5 7.5H20M17 13l3.500 3.500L17 20M20 16.500H4"/>'),
+};
+const homeLink = `<a href="#/" aria-label="Inicio">${I.home}</a>`;
+const top = (t) => `<header class="top">${homeLink}<h1 class="title">${t}</h1></header>`;
+
 /* ---------- Tablero ---------- */
+// Admin: tres botones. Marker: dos. Quien solo mira: ninguno.
 const nav = (on) => {
-  const links = [['cover', '#/', 'Inicio'], ['board', '#/medal', 'Tablero'], ...(canScore() ? [['marker', '#/marker', 'Marker']] : []), ...(me.role === 'admin' ? [['admin', '#/admin', 'Admin']] : [])];
-  return `${me.role ? `<p class="note session">Entraste como ${me.role === 'admin' ? 'admin' : 'marker'}. <button data-do="logout">Salir</button></p>` : ''}
+  if (!me.role) return '';
+  const links = [['board', '#/medal', 'Tablero'], ['marker', '#/marker', 'Anotar'], ...(me.role === 'admin' ? [['admin', '#/admin', 'Organizar']] : [])];
+  return `<p class="note session">Entraste como ${me.role === 'admin' ? 'admin' : 'marker'}. <button data-do="logout">Salir</button></p>
   <nav class="nav" aria-label="Principal">${links.map(([k, h, t]) => `<a href="${h}" ${on === k ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
 };
 const offline = () => (db.online ? '' : `<p class="note warn">Sin conexión. Estás viendo los últimos datos que llegaron a este teléfono.</p>`);
@@ -44,7 +55,7 @@ function board(s, tab) {
   const c = compute(s);
   const body = !s.players.length ? '<div class="pad"><h2>Todavía no hay jugadores</h2><p>Cuando el admin arme las líneas, van a aparecer acá.</p></div>'
     : { medal: medalBoard, equipos: teamBoard, lineas: s.phase === 'setup' ? lineup : lineBoard, premios: prizeBoard }[tab](s, c);
-  return `<nav class="tabs" aria-label="Resultados">${TABS.map(([k, t]) => `<a href="#/${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+  return `<nav class="tabs" aria-label="Resultados">${homeLink}${TABS.map(([k, t]) => `<a href="#/${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
   ${offline()}<main>${body}</main>${nav('board')}`;
 }
 
@@ -141,13 +152,13 @@ function cardSheet(id) {
 
 /* ---------- Anotar ---------- */
 function pickLine(s) {
-  return `<main class="pad top"><h1 class="serif">Marker</h1>${s.players.length ? `<p>¿Qué línea vas a anotar? Este teléfono la recuerda.</p>
+  return `${top('Anotar')}<main class="pad">${s.players.length ? `<p>¿Qué línea vas a anotar? Este teléfono la recuerda.</p>
   ${linesOf(s).map((l) => `<button class="pick" data-do="line" data-v="${l}"><b>Línea ${l}</b><span>${s.players.filter((p) => p.line === l).map((p) => esc(p.name)).join(', ')}</span></button>`).join('')}` : '<p>Todavía no hay líneas armadas. Cuando el admin cargue los jugadores, vas a poder elegir la tuya acá.</p>'}</main>${nav('marker')}`;
 }
 
 function scoring(s, line) {
   const ps = s.players.filter((p) => p.line === line);
-  const wrap = (x) => `<div class="bar"><a href="#/medal">Tablero</a><button data-do="line" data-v="0">Línea ${line} <u>Cambiar</u></button>${syncTag()}</div>${x}`;
+  const wrap = (x) => `<div class="bar"><a href="#/medal">${I.list}Tablero</a><button data-do="line" data-v="0"><b>Línea ${line}</b><span>${I.swap}Cambiar</span></button>${syncTag()}</div>${x}${nav('marker')}`;
   if (s.phase === 'setup') return wrap(`<main class="pad"><h2>La partida todavía no empezó</h2><p>Dejá esta pantalla abierta: cuando el admin toque “Comenzar”, vas a poder anotar acá.</p><ul class="plain line">${ps.map((p) => `<li>${chip(p.team)}<b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span></li>`).join('')}</ul></main>`);
   if (!ps.length) return wrap('<main class="pad"><h2>Esta línea no tiene jugadores</h2><p>El admin los puede sumar.</p></main>');
   const full = (h) => ps.every((p) => s.scores[p.id][h - 1]);
@@ -173,7 +184,8 @@ function scoring(s, line) {
   <div class="strip" aria-label="Todos los hoyos">${par.map((_, i) => `<button data-do="hole" data-v="${i + 1}" class="${full(i + 1) ? 'ok' : ''}" ${i + 1 === h ? 'aria-current="true"' : ''} aria-label="Hoyo ${i + 1}${full(i + 1) ? ', completo' : ''}">${i + 1}</button>`).join('')}</div></main>`);
 }
 const nextHole = (s, ps, h) => { for (let k = 1; k < 18; k++) { const n = ((h - 1 + k) % 18) + 1; if (!ps.every((p) => s.scores[p.id][n - 1])) return n; } return 1; };
-const syncTag = () => (db.queue.length ? `<span class="sync wait">${db.queue.length} sin enviar</span>` : `<span class="sync">${db.online ? 'Guardado' : 'Sin señal'}</span>`);
+const syncTag = () => (db.queue.length ? `<div class="sync wait">${I.up}<span>${db.queue.length} sin enviar</span></div>`
+  : db.online ? `<div class="sync">${I.ok}<span>Guardado</span></div>` : `<div class="sync off">${I.off}<span>Sin señal</span></div>`);
 
 function claimCard(s, c, type, line, locked) {
   const ld = type === 'ld'; const cur = ld ? c.ld : c.ba; const mine = s[type][line];
@@ -204,7 +216,7 @@ function claimSheet(type, line) {
 /* ---------- Organizador ---------- */
 function pinForm(which) {
   const first = which === 'admin' && db.hasAdmin === false;
-  return `<main class="pad top"><h1 class="serif">${which === 'admin' ? 'Admin' : 'Marker'}</h1>${first
+  return `${top(which === 'admin' ? 'Admin' : 'Marker')}<main class="pad">${first
     ? `<p>Creá tu PIN. Con él armás todo: jugadores, líneas y equipos. Tiene que tener de 6 a 10 números.</p>
     <form data-form="newpin"><label>PIN<input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="10" autocomplete="new-password" required></label>
     <label>Repetí el PIN<input name="pin2" type="password" inputmode="numeric" minlength="6" maxlength="10" autocomplete="new-password" required></label><p class="err" role="alert"></p><button class="btn primary">Crear PIN</button></form>`
@@ -217,7 +229,7 @@ function organizer(s) {
   const max = Math.max(...count.map((x) => x[1])); const small = count.filter(([, n]) => n && n < max);
   const action = { setup: `<button class="btn go" data-do="phase" data-v="live" ${s.players.length ? '' : 'disabled'}>Comenzar la partida</button>`,
     live: '<button class="btn go" data-do="phase" data-v="done">Terminar la partida</button>', done: '<button class="btn" data-do="phase" data-v="live">Reabrir la partida</button>' }[s.phase];
-  return `<main class="pad top"><h1 class="serif">Admin</h1>
+  return `${top('Organizar')}<main class="pad">
   <p class="status">${{ setup: 'Preparación: cargá los jugadores y comenzá cuando estén por salir.', live: 'La partida está en juego.', done: 'La partida terminó y los premios quedaron definidos.' }[s.phase]}</p>
   <div class="counts">${count.map(([t, n]) => `<span>${chip(t)}${TEAM_NAME[t]} <b>${n}</b></span>`).join('')}<span>Total <b>${s.players.length}</b></span></div>
   ${small.length ? `<p class="note">${small.map(([t, n]) => `${TEAM_NAME[t]} tiene ${n}`).join(' y ')}: sus puntos se llevan al equivalente de ${max} jugadores.</p>` : ''}
@@ -280,7 +292,7 @@ function route() {
 let last = '';
 function render() {
   const s = view(); const r = route(); let html;
-  if (!s) html = `<main class="pad top"><h1 class="serif">Henschien Cup</h1><p>${db.online ? 'Cargando…' : 'Sin conexión. La app se abre sola cuando vuelva la señal.'}</p></main>`;
+  if (!s) html = `<main class="pad"><h1 class="title">Henschien Cup</h1><p>${db.online ? 'Cargando…' : 'Sin conexión. La app se abre sola cuando vuelva la señal.'}</p></main>`;
   else if (r.name === 'marker') html = !canScore() ? pinForm('marker') : linesOf(s).includes(ui.line) ? scoring(s, ui.line) : pickLine(s);
   else if (r.name === 'admin') html = me.role === 'admin' ? organizer(s) : pinForm('admin');
   else html = r.name === 'board' ? board(s, r.tab) : cover(s);
