@@ -66,26 +66,23 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .chip{display:inline-block;flex:none;width:14px;height:14px;border:2px solid var(--navy);background:#fff}
 .chip.azul{background:var(--navy)}.chip.rojo{background:var(--red);border-color:var(--red)}
 
-/* Equipos */
-.duel{text-align:center;margin-bottom:6px}
-.duel>div{padding:22px 18px 20px;background:var(--navy);color:#fff}
-.duel.rojo>div{background:var(--red)}.duel.tie>div{background:#fff;color:var(--navy)}
-.duel span{display:block;font-size:18px;font-weight:600}
-.duel b{display:block;font:900 clamp(36px,12vw,48px)/1.15 var(--font)}
-.duel p{margin-top:6px;font-size:16px}
-.duel dl{margin:0;display:grid;grid-template-columns:1fr 1fr;border-top:6px solid #fff;gap:6px}
-.duel dl div{display:flex;justify-content:center;align-items:baseline;gap:12px;padding:8px;color:#fff;background:var(--navy)}
-.duel dl .rojo{background:var(--red)}
-.duel dt{font-weight:600;font-size:16px}.duel dd{margin:0;font:800 28px/1.25 var(--font)}
-.team{border-bottom:6px solid #fff}
-.team header{display:flex;justify-content:space-between;align-items:center;padding:12px 18px}
-.team header{border-bottom:4px solid var(--navy)}.team h2{font-size:20px}
-.team.rojo header{border-color:var(--red)}
-.team li{border-bottom:1px solid var(--line)}
-.team li button,.team .extra{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:6px 18px}
-.team li b{flex:1;font-weight:600;min-width:0;overflow-wrap:anywhere}.team li span{color:var(--soft);font-size:14px}
-.team li em{font:800 18px var(--font);min-width:48px;text-align:right}
-.team .extra{background:var(--ice)}.team .extra b{font-weight:500}
+/* Equipos: dos columnas, una por equipo */
+.duel{margin:12px 12px 0;padding:20px 16px 18px;border-radius:18px;text-align:center;color:#fff;background:var(--navy)}
+.duel.rojo{background:var(--red)}.duel.tie{background:var(--ice);color:var(--navy)}
+.duel span{display:block;font-size:17px;font-weight:600}
+.duel b{display:block;font:900 clamp(34px,11.5vw,46px)/1.15 var(--font)}
+.duel p{margin-top:4px;font-size:15.5px}
+.teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 12px 0;align-items:start}
+.team{border:2px solid var(--navy);border-radius:18px;overflow:hidden}.team.rojo{border-color:var(--red)}
+.team header{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;color:#fff;background:var(--navy)}.team.rojo header{background:var(--red)}
+.team h2{font-size:18px}.team strong{font:900 clamp(24px,7.6vw,30px)/1.45 var(--font)}
+.team li+li{border-top:1px solid var(--line)}
+.team li button,.team .extra{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:54px;padding:6px 14px}
+.team li button:focus-visible{outline-offset:-4px}
+.team li span{min-width:0}.team li b{display:block;font-size:16px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team li small{display:block;font-size:13px;color:var(--soft)}
+.team li em{flex:none;font:800 21px var(--font)}
+.team .extra{background:var(--ice)}.team .extra b{font-size:14px;font-weight:600;white-space:normal}.team .extra em{font-size:18px}
 
 /* Premios */
 .prizes li{position:relative;padding:18px;border-bottom:1px solid var(--line);border-left:var(--cross) solid var(--line)}
@@ -188,7 +185,4 @@ fieldset{margin:16px 0}
 .box{border-radius:14px}.strip button{border-radius:10px}.x{border-radius:25px}
 .seg{border-radius:14px;overflow:hidden}
 .panel{border-radius:22px 22px 0 0;border-top:0}
-.duel dl{padding:6px 12px 0;gap:8px;border-top:0}.duel dl div{border-radius:14px}
-.duel>div{margin:12px 12px 0;border-radius:18px}.duel.tie>div{padding-bottom:12px}
 #toast{border-radius:14px}
-.team .extra{border-radius:0}

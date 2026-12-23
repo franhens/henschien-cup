@@ -98,20 +98,19 @@ function duel(c) {
   const head = !c.anyScore ? '<b>Todavía no hay puntos</b>'
     : tie ? (won ? `<span>Empate en puntos</span><b>Gana ${A}</b><p>Se definió por los últimos hoyos.</p>` : `<b>${c.finished ? 'Empate' : 'Empatados'}</b>${c.finished ? '' : '<p>El próximo punto pasa al frente.</p>'}`)
       : `<span>${A} ${c.finished ? 'ganó' : 'va ganando'} por</span><b>${pts(d)}</b>${c.finished ? '' : `<p>${B} necesita ${pts(d)} para empatar.</p>`}`;
-  const sides = TEAMS.map((id) => c.teams.find((t) => t.id === id)).filter(Boolean);
-  return `<section class="duel ${c.anyScore && (!tie || won) ? a.id : 'tie'}"><div>${head}</div>
-  <dl>${sides.map((t) => `<div class="${t.id}"><dt>${TEAM_NAME[t.id]}</dt><dd>${num(t.total)}</dd></div>`).join('')}</dl></section>`;
+  return `<section class="duel ${c.anyScore && (!tie || won) ? a.id : 'tie'}">${head}</section>`;
 }
 
 function teamBoard(s, c) {
   const adj = c.teams.some((t) => t.factor !== 1);
   const label = { ld: 'Long drive', ba: 'Best approach' };
   const firm = { ld: c.ld.firm, ba: c.ba.firm };
-  return `${duel(c)}<div class="teams">${c.teams.map((t) => `<section class="team ${t.id}">
-    <header><h2>${TEAM_NAME[t.id]}</h2></header>
-    <ul class="plain">${t.members.map((m) => `<li><button data-do="card" data-v="${m.p.id}"><b>${esc(m.p.name)}</b><span>${thru(m)}</span><em>${num(m.pts)}</em></button></li>`).join('')}
-    ${t.factor !== 1 ? `<li class="extra"><b>Ajuste por jugar con ${t.members.length}</b><em>${t.adjusted - t.raw >= 0 ? '+' : ''}${num(t.adjusted - t.raw)}</em></li>` : ''}
-    ${t.bonus.map((b) => `<li class="extra"><b>${label[b]}</b><span>${firm[b] ? '' : 'provisorio'}</span><em>+${BONUS}</em></li>`).join('')}</ul></section>`).join('')}</div>
+  const row = (name, note, val) => `<li class="extra"><span><b>${name}</b>${note ? `<small>${note}</small>` : ''}</span><em>${val}</em></li>`;
+  return `${duel(c)}<div class="teams">${TEAMS.map((id) => c.teams.find((t) => t.id === id)).filter(Boolean).map((t) => `<section class="team ${t.id}">
+    <header><h2>${TEAM_NAME[t.id]}</h2><strong>${num(t.total)}</strong></header>
+    <ul class="plain">${t.members.map((m) => `<li><button data-do="card" data-v="${m.p.id}"><span><b>${esc(m.p.name)}</b><small>${thru(m)}</small></span><em>${num(m.pts)}</em></button></li>`).join('')}
+    ${t.factor !== 1 ? row('Ajuste', `por ser ${t.members.length}`, `${t.adjusted - t.raw >= 0 ? '+' : ''}${num(t.adjusted - t.raw)}`) : ''}
+    ${t.bonus.map((b) => row(label[b], firm[b] ? '' : 'provisorio', `+${BONUS}`)).join('')}</ul></section>`).join('')}</div>
   <p class="note">Puntos netos por hoyo: águila 3, birdie 2, par 1, bogey 0, doble o más −1.${adj ? ` Los equipos con menos jugadores se llevan a su equivalente de ${c.size}.` : ''}</p>`;
 }
 
