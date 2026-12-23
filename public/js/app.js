@@ -13,7 +13,7 @@ const linesOf = (s) => [...new Set(s.players.map((p) => p.line))].sort((a, b) =>
 const ui = { mode: 'net', hole: null, holeKey: '', line: 0 };
 const canScore = (line) => me.role === 'admin' || (me.role === 'score' && me.line === line);
 const LINES = [1, 2, 3];
-const TABS = [['medal', 'Medal'], ['equipos', 'Equipos'], ['lineas', 'Scores'], ['premios', 'Trofeos']];
+const TABS = [['medal', 'Medal'], ['equipos', 'Ryder'], ['lineas', 'Scores'], ['premios', 'Winners']];
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const I = {
@@ -80,11 +80,12 @@ function medalBoard(s, c) {
   const key = net ? 'netRel' : 'grossRel';
   return `<div class="seg" role="group" aria-label="Tipo de resultado">
     <button data-do="mode" data-v="net" aria-pressed="${net}">Neto</button><button data-do="mode" data-v="gross" aria-pressed="${!net}">Gross</button></div>
+  <div class="ranking"><div class="cols" aria-hidden="true"><span>Pos</span><span>Jugador</span><span>${net ? 'Neto' : 'Gross'}</span><span>Par</span></div>
   <ol class="board">${list.map((r) => `<li class="${r.pos === 1 ? 'lead' : ''}"><button data-do="card" data-v="${r.p.id}">
     <span class="pos">${r.pos ?? '–'}</span>
     <span class="who"><b>${esc(r.p.name)}</b><small>${chip(r.p.team)}${thru(r)}, hcp ${hcpText(r.p.hcp)}</small></span>
     <span class="tot">${r.played ? (net ? r.net : r.gross) : ''}</span>
-    <span class="rel ${r.played && r[key] < 0 ? 'under' : ''}">${r.played ? rel(r[key]) : '–'}</span></button></li>`).join('')}</ol>
+    <span class="rel ${r.played && r[key] < 0 ? 'under' : ''}">${r.played ? rel(r[key]) : '–'}</span></button></li>`).join('')}</ol></div>
   <p class="note">${net ? 'Resultado contra el par con el handicap descontado hoyo a hoyo.' : 'Golpes reales contra el par, sin handicap.'} Tocá un jugador para ver su tarjeta.</p>`;
 }
 
