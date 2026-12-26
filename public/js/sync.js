@@ -1,3 +1,4 @@
+import { VERSION } from './scoring.js';
 // Estado compartido, cola de anotaciones sin enviar y actualización en vivo.
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
@@ -27,7 +28,14 @@ async function call(body, key = me.key) {
     throw Object.assign(new Error('Sin conexión. Probá de nuevo cuando vuelva la señal.'), { offline: true });
   } finally { clearTimeout(timer); }
 }
-function take(d) { db.server = d.state; save('hc-state', d.state); db.hasAdmin = d.hasAdmin; if (d.markerPins) { db.markerPins = d.markerPins; db.envAdmin = d.envAdmin; } }
+// Si el servidor ya tiene una versión nueva, recarga la app: una sola vez por versión y sin interrumpir a quien está cargando algo.
+// Lo anotado sin enviar queda guardado en el teléfono.
+function update(v) {
+  if (!(v > VERSION) || document.activeElement?.matches('input') || document.querySelector('#sheet')?.innerHTML) return;
+  try { if (sessionStorage.getItem('hc-v') === String(v)) return; sessionStorage.setItem('hc-v', v); } catch { return; }
+  location.reload();
+}
+function take(d) { update(d.app); db.server = d.state; save('hc-state', d.state); db.hasAdmin = d.hasAdmin; if (d.markerPins) { db.markerPins = d.markerPins; db.envAdmin = d.envAdmin; } }
 
 // Lo que se muestra: lo del servidor más lo anotado en este teléfono que todavía no salió.
 export function view() {

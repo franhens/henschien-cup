@@ -1,4 +1,6 @@
 // Todo el reglamento de la Henschien Cup vive en este archivo.
+// Subir VERSION en cada publicación (y CACHE en sw.js): los teléfonos con una anterior se recargan solos.
+export const VERSION = 33;
 // Tope por hoyo: al llegar a 10 el jugador levanta, anota 10 y sigue en el próximo.
 export const MAX_GROSS = 10;
 export const HOLE_LD = 5;

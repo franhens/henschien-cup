@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { strokes, compute } from '../public/js/scoring.js';
+import { readFileSync } from 'node:fs';
+import { strokes, compute, VERSION } from '../public/js/scoring.js';
 import { initial, apply, publicView, handle } from '../netlify/lib/core.mjs';
 
 const course = initial().course;
@@ -11,6 +12,9 @@ const mk = (sizes, hcp = 0) => {
 };
 const plus = (d) => course.par.map((p) => p + d);
 
+test('la versión de la app y la del teléfono coinciden', () => {
+  assert.ok(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').includes(`'copa-v${VERSION}'`));
+});
 test('la tarjeta es válida', () => {
   assert.equal(course.par.reduce((a, b) => a + b), 72);
   assert.deepEqual([...course.si].sort((a, b) => a - b), Array.from({ length: 18 }, (_, i) => i + 1));

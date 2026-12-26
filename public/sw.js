@@ -1,10 +1,16 @@
 // Guarda la app en el teléfono para que abra aunque no haya señal.
-const CACHE = 'copa-v32';
+const CACHE = 'copa-v33';
 const SHELL = ['/', '/app.css', '/js/app.js', '/js/scoring.js', '/js/sync.js', '/manifest.webmanifest', '/img/clubhouse.jpg', '/img/copa-192.png',
   '/fonts/public-sans.woff2', '/fonts/cormorant.woff2'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); });
 self.addEventListener('activate', (e) => e.waitUntil(
-  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+  (async () => {
+    const old = (await caches.keys()).filter((k) => k !== CACHE);
+    await Promise.all(old.map((k) => caches.delete(k)));
+    await self.clients.claim();
+    // Venía de una versión anterior: recarga lo que esté abierto.
+    if (old.length) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate?.(c.url)?.catch(() => {});
+  })()));
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname === '/api') return;

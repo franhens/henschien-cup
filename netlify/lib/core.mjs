@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { VERSION } from '../../public/js/scoring.js';
 
 const PAR = [4, 3, 4, 4, 5, 5, 3, 4, 4, 5, 4, 3, 4, 4, 5, 3, 4, 4];
 const SI = [1, 13, 17, 11, 7, 9, 15, 3, 5, 18, 10, 14, 12, 6, 2, 16, 8, 4];
@@ -167,7 +168,7 @@ function play(s, op, who, now) {
 // store: { read() -> estado|null, update(fn) -> resultado de fn }
 // update entrega el estado con la fila bloqueada: dos líneas nunca se pisan.
 export async function handle(store, req, envPin) {
-  const reply = (s, who) => ({ ...who, hasAdmin: !!(s.admin || envPin), state: publicView(s), ...(who.role === 'admin' ? { markerPins: markerPins(s), envAdmin: !!envPin } : {}) });
+  const reply = (s, who) => ({ ...who, app: VERSION, hasAdmin: !!(s.admin || envPin), state: publicView(s), ...(who.role === 'admin' ? { markerPins: markerPins(s), envAdmin: !!envPin } : {}) });
   if (req.method === 'GET') {
     const s = await store.read();
     return reply(s ?? initial(), whoIs(s, req.key, envPin));
