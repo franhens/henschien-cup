@@ -44,10 +44,13 @@ function rank(list, cmp) {
   return list;
 }
 
-function rankPlayers(stats) {
+function rankPlayers(stats, finished) {
+  // Mientras alguno de los empatados siga jugando, comparten el puesto. Se desempata cuando todos completan los 18.
+  const open = new Set(finished ? [] : stats.filter((s) => s.played && !s.complete).map((s) => s.netRel));
   const cmp = (a, b) => {
     if (a.netRel !== b.netRel) return a.netRel - b.netRel;
-    if (a.complete && b.complete) {
+    if (a.complete !== b.complete) return finished ? b.complete - a.complete : 0;
+    if (a.complete && !open.has(a.netRel)) {
       for (const n of LAST) {
         const d = tail(a, n) - tail(b, n);
         if (d) return d;
@@ -68,7 +71,7 @@ export function compute(state) {
   const finished = state.phase === 'done';
   const byId = Object.fromEntries(state.players.map((p) => [p.id, p]));
   const stats = state.players.map((p) => playerStats(p, state));
-  const medal = rankPlayers(stats);
+  const medal = rankPlayers(stats, finished);
 
   // Premios especiales. Cada línea deja su respuesta; si la línea dijo "nadie", no compite.
   const closed = (hole) => stats.length > 0 && stats.every((s) => s.holes[hole - 1].gross);

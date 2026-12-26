@@ -50,6 +50,16 @@ test('desempate por últimos 6, por últimos 3 y, si siguen iguales, empate para
   assert.deepEqual(play([17], [14]), [['p2', 1], ['p1', 2]]);
   assert.deepEqual(play([18], [16]), [['p1', 1], ['p2', 1]]);
 });
+test('el desempate espera a que todos los empatados terminen los 18', () => {
+  const s = mk([3]); const a = plus(0); a[0]++; const b = plus(0); b[17]++;
+  const c = plus(0); c[1]++; c[17] = 0; // va igualado, le falta el 18
+  s.scores = { p1: a, p2: b, p3: c };
+  assert.deepEqual(compute(s).medal.map((m) => m.pos), [1, 1, 1]);
+  c[17] = course.par[17] + 1; // termina un golpe atrás: recién ahí se desempata
+  assert.deepEqual(compute(s).medal.map((m) => [m.p.id, m.pos]), [['p1', 1], ['p2', 2], ['p3', 3]]);
+  c[17] = 0; s.phase = 'done'; // cerrada la partida, el incompleto no frena el desempate
+  assert.deepEqual(compute(s).medal.map((m) => [m.p.id, m.pos]), [['p1', 1], ['p2', 2], ['p3', 3]]);
+});
 test('servidor: cada marker solo en su línea, tope 10 y anotaciones viejas', () => {
   const s = initial(); const admin = { role: 'admin' }; const m1 = { role: 'score', line: 1 }; const m2 = { role: 'score', line: 2 }; const view = { role: 'view' };
   apply(s, { type: 'player', player: { name: 'Ana', hcp: 18, line: 1 } }, admin);
