@@ -9,7 +9,7 @@ const thru = (s) => (s.complete ? 'Terminó' : s.played ? `${s.played} hoyo${s.p
 const hcpText = (h) => (h < 0 ? `+${-h}` : h);
 const linesOf = (s) => [...new Set(s.players.map((p) => p.line))].sort((a, b) => a - b);
 
-const ui = { mode: 'net', hole: null, holeKey: '', line: 0 };
+const ui = { hole: null, holeKey: '', line: 0 };
 const canScore = (line) => me.role === 'admin' || (me.role === 'score' && me.line === line);
 const LINES = [1, 2, 3];
 const TABS = [['medal', 'Medal'], ['lineas', 'Scores'], ['premios', 'Winners']];
@@ -20,7 +20,7 @@ const I = {
   ok: icon('<path d="m4.5 12.5 5 5 10-11"/>'), up: icon('<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>'),
   off: icon('<path d="M4 4l16 16M4.5 9.5A12 12 0 0 1 8 7.4M12 6.5a12 12 0 0 1 7.5 3M8 13.6a6 6 0 0 1 2.6-1.4M12 18h.01"/>'),
   out: icon('<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>'),
-  medal: icon('<circle cx="12" cy="15" r="5"/><path d="M8.500 11 6 4M15.500 11 18 4M10 4l2 5 2-5"/>'), flag: icon('<path d="M7 21V3l10 4-10 4M4 21h9"/>'),
+  medal: icon('<circle cx="12" cy="15" r="5"/><path d="M8.500 11 6 4M15.500 11 18 4M10 4l2 5 2-5"/>'),
   drive: icon('<path d="M3 18C7 8 13 6 20 7M16 3.500 20.500 7 17 11"/><circle cx="4" cy="19" r="1.500"/>'), pin: icon('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>'),
   pen: icon('<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>'),
 };
@@ -82,28 +82,22 @@ function lineBoard(s, c) {
 }
 
 function medalBoard(s, c) {
-  const net = ui.mode === 'net';
-  const list = net ? c.medal : c.gross;
-  const key = net ? 'netRel' : 'grossRel';
-  return `<div class="seg" role="group" aria-label="Tipo de resultado">
-    <button data-do="mode" data-v="net" aria-pressed="${net}">Neto</button><button data-do="mode" data-v="gross" aria-pressed="${!net}">Gross</button></div>
-  <div class="ranking"><div class="cols" aria-hidden="true"><span>Pos</span><span>Jugador</span><span>${net ? 'Neto' : 'Gross'}</span><span>Par</span></div>
-  <ol class="board">${list.map((r) => `<li class="${r.pos === 1 ? 'lead' : ''}"><button data-do="card" data-v="${r.p.id}">
+  return `<div class="ranking first"><div class="cols" aria-hidden="true"><span>Pos</span><span>Jugador</span><span>Neto</span><span>Par</span></div>
+  <ol class="board">${c.medal.map((r) => `<li class="${r.pos === 1 ? 'lead' : ''}"><button data-do="card" data-v="${r.p.id}">
     <span class="pos">${r.pos ?? '–'}</span>
     <span class="who"><b>${esc(r.p.name)}</b><small>${thru(r)}, hcp ${hcpText(r.p.hcp)}</small></span>
-    <span class="tot">${r.played ? (net ? r.net : r.gross) : ''}</span>
-    <span class="rel ${r.played && r[key] < 0 ? 'under' : ''}">${r.played ? rel(r[key]) : '–'}</span></button></li>`).join('')}</ol></div>
-  <p class="note">${net ? 'Resultado contra el par con el handicap descontado hoyo a hoyo.' : 'Golpes reales contra el par, sin handicap.'} Tocá un jugador para ver su tarjeta.</p>`;
+    <span class="tot">${r.played ? r.net : ''}</span>
+    <span class="rel ${r.played && r.netRel < 0 ? 'under' : ''}">${r.played ? rel(r.netRel) : '–'}</span></button></li>`).join('')}</ol></div>
+  <p class="note">Resultado contra el par con el handicap descontado hoyo a hoyo. Tocá un jugador para ver su tarjeta.</p>`;
 }
 
 function prizeBoard(s, c) {
   const status = (firm, who) => `<span class="status ${firm ? 'firm' : ''}">${firm ? `${I.ok}Definido` : who.includes(' / ') ? 'Van ganando' : 'Va ganando'}</span>`;
   const card = (cls, ic, title, who, detail, firm) => `<section class="prize ${cls}"><header>${ic}<h2>${title}</h2></header>
     <p class="big ${who ? '' : 'none'}">${who || (firm ? 'Desierto' : 'Todavía nadie')}</p>${who ? `<p class="detail">${detail}</p>${status(firm, who)}` : ''}</section>`;
-  const m = c.medalLead[0]; const g = c.grossLead[0];
+  const m = c.medalLead[0];
   return `<div class="prizes">
   ${card(`wide ${c.medalLead.length > 1 ? 'many' : ''}`, I.medal, 'Medal', names(c.medalLead), m && `Neto ${m.net} (${rel(m.netRel)})`, c.finished)}
-  ${card('full', I.flag, 'Mejor gross', names(c.grossLead), g && `Gross ${g.gross} (${rel(g.grossRel)})`, c.finished)}
   ${card('', I.drive, `Long drive<small>Hoyo ${HOLE_LD}</small>`, c.ld.player && esc(c.ld.player.name), 'La última marca en el fairway', c.ld.firm)}
   ${card('', I.pin, `Best approach<small>Hoyo ${HOLE_BA}</small>`, c.ba.player && esc(c.ba.player.name), c.ba.player && meters(c.ba.cm), c.ba.firm)}</div>`;
 }
@@ -114,12 +108,12 @@ function cardSheet(id) {
   if (!r) return '';
   const half = (a, title) => {
     const hs = r.holes.slice(a, a + 9); const t = (k) => hs.reduce((x, h) => x + (h[k] || 0), 0);
-    return `<table class="card"><caption>${title}</caption><thead><tr><th>Hoyo</th><th>Par</th><th>Hcp</th><th>Gross</th><th>Neto</th></tr></thead><tbody>
+    return `<table class="card"><caption>${title}</caption><thead><tr><th>Hoyo</th><th>Par</th><th>Hcp</th><th>Golpes</th><th>Neto</th></tr></thead><tbody>
     ${hs.map((h) => `<tr><th>${h.n}</th><td>${h.par}</td><td>${h.si}</td><td><span class="mk ${h.gross ? mark(h.gross - h.par) : ''}">${h.gross ?? ''}</span>${h.st ? `<sup title="Golpes que recibe">${h.st > 0 ? '•'.repeat(h.st) : h.st}</sup>` : ''}</td><td>${h.net ?? ''}</td></tr>`).join('')}
     <tr class="sum"><th>Total</th><td>${t('par')}</td><td></td><td>${t('gross') || ''}</td><td>${t('gross') ? t('net') : ''}</td></tr></tbody></table>`;
   };
-  return `<h2>${esc(r.p.name)}</h2><p>Handicap ${hcpText(r.p.hcp)}, línea ${r.p.line}. ${r.played ? `Gross ${r.gross} (${rel(r.grossRel)}), neto ${r.net} (${rel(r.netRel)}).` : 'Todavía no salió.'}</p>${half(0, 'Ida')}${half(9, 'Vuelta')}
-  <p class="note">Cada punto al lado del gross es un golpe que recibe en ese hoyo.</p>`;
+  return `<h2>${esc(r.p.name)}</h2><p>Handicap ${hcpText(r.p.hcp)}, línea ${r.p.line}. ${r.played ? `${r.gross} golpes, neto ${r.net} (${rel(r.netRel)}).` : 'Todavía no salió.'}</p>${half(0, 'Ida')}${half(9, 'Vuelta')}
+  <p class="note">Cada punto al lado de los golpes es un golpe que recibe en ese hoyo.</p>`;
 }
 
 /* ---------- Anotar ---------- */
@@ -295,7 +289,7 @@ addEventListener('hashchange', () => { closeSheet(); render(); scrollTo(0, 0); }
 
 const force = () => { document.activeElement?.blur?.(); render(); };
 const actions = {
-  mode: (v) => { ui.mode = v; render(); }, half: (v) => { ui.half = +v; render(); },
+  half: (v) => { ui.half = +v; render(); },
   card: (v) => openSheet(cardSheet(v)), hole: (v) => { ui.hole = +v; render(); scrollTo(0, 0); },
   close: closeSheet, pad: (v) => openSheet(padSheet(v)),
   score(v, el) {
@@ -315,7 +309,7 @@ const actions = {
     if (from === 'done') return confirmSheet('¿Reabrir la partida?', 'Las líneas van a poder anotar de nuevo.', 'Reabrir la partida', () => admin([{ type: 'phase', phase: v }]));
     if (v === 'live') return confirmSheet('¿Comenzar la partida?', `${s.players.length} jugadores en ${linesOf(s).length} línea${linesOf(s).length > 1 ? 's' : ''}. Desde ahora cada línea puede anotar y el leaderboard queda en vivo.`, 'Comenzar la partida', () => admin([{ type: 'phase', phase: v }]));
     const miss = compute(s).stats.filter((x) => !x.complete).map((x) => esc(x.p.name));
-    confirmSheet('¿Terminar la partida?', miss.length ? `Les faltan hoyos a ${miss.join(', ')}: si terminás ahora, no compiten por medal ni mejor gross.` : 'Todas las tarjetas están completas. Los premios quedan definidos.', 'Terminar la partida', () => admin([{ type: 'phase', phase: v }]));
+    confirmSheet('¿Terminar la partida?', miss.length ? `Les faltan hoyos a ${miss.join(', ')}: si terminás ahora, no compiten por la medal.` : 'Todas las tarjetas están completas. Los premios quedan definidos.', 'Terminar la partida', () => admin([{ type: 'phase', phase: v }]));
   },
   clear: () => confirmSheet('¿Borrar todos los resultados?', 'Se borran los scores, el long drive y el best approach. No se puede deshacer. Los jugadores y las líneas quedan como están.', 'Borrar resultados', () => admin([{ type: 'clear' }]), true),
   logout: () => confirmSheet('¿Salir?', 'Para volver a entrar vas a necesitar el PIN.', 'Salir', async () => { logout(); location.hash = '#/'; }),

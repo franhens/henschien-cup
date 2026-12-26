@@ -57,6 +57,7 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 
 /* Tabla de medal y gross */
 .ranking{margin:0 12px;border:2px solid var(--line);border-radius:18px;overflow:hidden}
+.ranking.first{margin-top:12px}
 .cols,.board li button{display:grid;grid-template-columns:40px minmax(0,1fr) 44px 58px;align-items:center;gap:8px;width:100%;padding:0 12px 0 10px}
 .cols{height:34px;background:var(--ice);color:var(--soft);font-size:13px;font-weight:600;text-align:center}.cols :nth-child(2){text-align:left}
 .board{list-style:none}.board li+li{border-top:1px solid var(--line)}
@@ -79,7 +80,6 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .prize .detail{margin:3px 0 12px;font-size:14.5px;line-height:1.35}
 .status{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;height:28px;margin-top:auto;padding:0 11px;border-radius:14px;background:var(--ice);font-size:13px;font-weight:600}
 .status svg{width:14px;height:14px;stroke-width:3}.status.firm{background:var(--red);color:#fff}
-.prize.full{grid-column:1/-1}
 .prize.wide{grid-column:1/-1;padding:18px;border:0;background:var(--navy);color:#fff}
 .prize.wide header{color:inherit}.prize.wide header svg{background:#fff}.prize.wide h2{font-size:17px}
 .prize.wide .big{font-size:38px;font-weight:900;line-height:1.1}.prize.wide.many .big{font-size:29px;line-height:1.2}.prize.wide .none{font-size:20px;color:inherit}.prize.wide .detail{font-size:16px}

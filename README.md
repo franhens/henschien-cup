@@ -1,6 +1,6 @@
 # Henschien Cup
 
-Resultados en vivo para la copa: medal neto, mejor gross, long drive (hoyo 5) y best approach (hoyo 16).
+Resultados en vivo para la copa: medal neto, long drive (hoyo 5) y best approach (hoyo 16).
 
 ## Publicar en Netlify
 1. En Netlify: **Add new project > Import an existing project > GitHub** y elegí este repositorio.
@@ -31,7 +31,6 @@ Para ensayar antes: cargá scores de prueba y después usá **Borrar resultados 
 - Se juega solo Medal: gana el menor neto (golpes menos handicap) en los 18 hoyos.
 - Tope de 10 golpes por hoyo: quien llega a 10 levanta la pelota, anota 10 y sigue en el próximo.
 - Long drive (hoyo 5) y best approach (hoyo 16) son premios individuales.
-- Mejor gross: menos golpes, sin handicap. Lo puede ganar el mismo que gana la medal.
 - Empates: últimos 9, 6, 3 y el hoyo 18.
 
 Todo el cálculo está en `public/js/scoring.js`.

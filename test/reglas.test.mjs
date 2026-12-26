@@ -27,13 +27,13 @@ test('long drive: gana la última línea; best approach: la menor distancia', ()
   const c = compute(s);
   assert.equal(c.ld.player.id, 'p7'); assert.equal(c.ba.player.id, 'p7'); assert.equal(c.ld.firm, false);
 });
-test('mejor gross es el de menos golpes, aunque gane la medal; el incompleto no gana al cierre', () => {
+test('el incompleto no gana la medal al cierre', () => {
   const s = mk([2, 1]);
   s.scores = { p1: plus(0), p2: plus(1), p3: plus(-1).map((v, i) => (i > 15 ? 0 : v)) };
   let c = compute(s);
   assert.equal(c.medalLead[0].p.id, 'p3');
   s.phase = 'done'; c = compute(s);
-  assert.equal(c.medalLead[0].p.id, 'p1'); assert.equal(c.grossLead[0].p.id, 'p1');
+  assert.equal(c.medalLead[0].p.id, 'p1');
 });
 test('desempate por últimos 9', () => {
   const s = mk([2, 1]);
@@ -103,11 +103,10 @@ test('cambiar los PIN anula los anteriores y cierra todas las sesiones', async (
   await handle(store, { method: 'POST', key: '777888', body: { ops: [{ type: 'clear' }] } });
   assert.equal((await get('111222')).line, 1);
 });
-test('mejor gross con empate en la medal (prueba real)', () => {
+test('empate en la medal (prueba real)', () => {
   const s = mk([1, 2]);
   [6, 25, 25].forEach((h, i) => { s.players[i].hcp = h; });
   s.scores = { p1: [5], p2: [6], p3: [8] };
   const c = compute(s);
   assert.deepEqual(c.medalLead.map((x) => x.p.id), ['p1', 'p2']);
-  assert.deepEqual(c.grossLead.map((x) => x.p.id), ['p1']);
 });

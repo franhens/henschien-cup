@@ -31,13 +31,12 @@ export function playerStats(p, state) {
     gross: sum(done.map((h) => h.gross)),
     net: sum(done.map((h) => h.net)),
     netRel: sum(done.map((h) => h.net - h.par)),
-    grossRel: sum(done.map((h) => h.gross - h.par)),
   };
 }
 
 // Desempate: últimos 9, 6, 3 y el 18.
 const LAST = [9, 6, 3, 1];
-const tail = (s, n, key) => sum(s.holes.slice(18 - n).map((h) => h[key]));
+const tail = (s, n) => sum(s.holes.slice(18 - n).map((h) => h.net));
 
 function rank(list, cmp) {
   list.sort(cmp);
@@ -45,12 +44,12 @@ function rank(list, cmp) {
   return list;
 }
 
-function rankPlayers(stats, rel, key) {
+function rankPlayers(stats) {
   const cmp = (a, b) => {
-    if (a[rel] !== b[rel]) return a[rel] - b[rel];
+    if (a.netRel !== b.netRel) return a.netRel - b.netRel;
     if (a.complete && b.complete) {
       for (const n of LAST) {
-        const d = tail(a, n, key) - tail(b, n, key);
+        const d = tail(a, n) - tail(b, n);
         if (d) return d;
       }
     }
@@ -69,8 +68,7 @@ export function compute(state) {
   const finished = state.phase === 'done';
   const byId = Object.fromEntries(state.players.map((p) => [p.id, p]));
   const stats = state.players.map((p) => playerStats(p, state));
-  const medal = rankPlayers(stats, 'netRel', 'net');
-  const gross = rankPlayers(stats, 'grossRel', 'gross');
+  const medal = rankPlayers(stats);
 
   // Premios especiales. Cada línea deja su respuesta; si la línea dijo "nadie", no compite.
   const closed = (hole) => stats.length > 0 && stats.every((s) => s.holes[hole - 1].gross);
@@ -83,9 +81,7 @@ export function compute(state) {
   const ba = { player: baC ? byId[baC.p] : null, cm: baC?.cm ?? null, firm: finished || closed(HOLE_BA) };
 
   const medalLead = leaders(medal, finished);
-  // Mejor gross: el que menos golpes hizo, sin handicap. Puede ser el mismo que gana la medal.
-  const grossLead = leaders(gross, finished);
-  return { stats, medal, gross, ld, ba, medalLead, grossLead, finished };
+  return { stats, medal, ld, ba, medalLead, finished };
 }
 
 export const rel = (n) => (n === 0 ? 'E' : n > 0 ? `+${n}` : `−${-n}`);
