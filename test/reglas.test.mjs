@@ -35,31 +35,13 @@ test('el incompleto no gana la medal al cierre', () => {
   s.phase = 'done'; c = compute(s);
   assert.equal(c.medalLead[0].p.id, 'p1');
 });
-test('desempate por últimos 9', () => {
-  const s = mk([2, 1]);
-  const a = plus(0); a[0]++; const b = plus(0); b[17]++;
-  s.scores = { p1: b, p2: a, p3: plus(2) };
-  assert.deepEqual(compute(s).medal.map((m) => [m.p.id, m.pos]), [['p2', 1], ['p1', 2], ['p3', 3]]);
-});
-test('desempate por últimos 6, por últimos 3 y, si siguen iguales, empate para el hoyo de desempate', () => {
-  const play = (x, y) => { // x e y: hoyos donde cada uno hizo un golpe de más
-    const s = mk([2]); const [a, b] = [x, y].map((hs) => { const r = plus(0); hs.forEach((h) => { r[h - 1]++; }); return r; });
-    s.scores = { p1: a, p2: b }; return compute(s).medal.map((m) => [m.p.id, m.pos]);
-  };
-  assert.deepEqual(play([14], [11]), [['p2', 1], ['p1', 2]]);
-  assert.deepEqual(play([17], [14]), [['p2', 1], ['p1', 2]]);
-  assert.deepEqual(play([18], [16]), [['p1', 1], ['p2', 1]]);
-});
-test('el desempate espera a que todos terminen los 18', () => {
-  const s = mk([3]); const a = plus(0); a[0]++; const b = plus(0); b[17]++;
-  const c = plus(0); c[1]++; c[17] = 0; // va igualado, le falta el 18
-  s.scores = { p1: a, p2: b, p3: c };
-  assert.deepEqual(compute(s).medal.map((m) => m.pos), [1, 1, 1]);
-  c[2] += 5; assert.deepEqual(compute(s).medal.map((m) => m.pos), [1, 1, 3]); c[2] -= 5; // aunque el que falta vaya lejos
-  c[17] = course.par[17] + 1; // termina un golpe atrás: recién ahí se desempata
-  assert.deepEqual(compute(s).medal.map((m) => [m.p.id, m.pos]), [['p1', 1], ['p2', 2], ['p3', 3]]);
-  c[17] = 0; s.phase = 'done'; // cerrada la partida, el incompleto no frena el desempate
-  assert.deepEqual(compute(s).medal.map((m) => [m.p.id, m.pos]), [['p1', 1], ['p2', 2], ['p3', 3]]);
+test('los empatados comparten el puesto, también al terminar', () => {
+  const s = mk([4]); const a = plus(0); a[0]++; const b = plus(0); b[17]++;
+  s.scores = { p1: a, p2: b, p3: plus(2), p4: plus(0).map((v, i) => (i > 15 ? 0 : v + (i === 2))) };
+  assert.deepEqual(compute(s).medal.map((m) => m.pos), [1, 1, 1, 4]);
+  s.phase = 'done'; const c = compute(s); // al cierre, el incompleto queda detrás de los que terminaron
+  assert.deepEqual(c.medal.map((m) => [m.p.id, m.pos]), [['p1', 1], ['p2', 1], ['p4', 3], ['p3', 4]]);
+  assert.deepEqual(c.medalLead.map((m) => m.p.id), ['p1', 'p2']);
 });
 test('servidor: cada marker solo en su línea, tope 10 y anotaciones viejas', () => {
   const s = initial(); const admin = { role: 'admin' }; const m1 = { role: 'score', line: 1 }; const m2 = { role: 'score', line: 2 }; const view = { role: 'view' };

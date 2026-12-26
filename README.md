@@ -35,7 +35,7 @@ Para ensayar antes: cargá scores de prueba y después usá **Borrar resultados 
 - Bola fuera de límites: dropeo en el medio del fairway, a la altura de donde salió, con 2 golpes de penalidad.
 - Se anota siempre el gross.
 - Long drive (hoyo 5) y best approach (hoyo 16) son premios individuales.
-- Empates: mejor neto de la vuelta, de los últimos 6 y de los últimos 3 hoyos. Si siguen iguales, la app muestra el empate y se juega un hoyo de desempate.
+- Empates: comparten el puesto. El primer puesto se define con un hoyo de desempate, a muerte súbita.
 
 Todo el cálculo está en `public/js/scoring.js`.
 

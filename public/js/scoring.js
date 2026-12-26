@@ -34,30 +34,15 @@ export function playerStats(p, state) {
   };
 }
 
-// Desempate: la vuelta, los últimos 6 y los últimos 3. Si siguen iguales comparten el puesto y se define en la cancha.
-const LAST = [9, 6, 3];
-const tail = (s, n) => sum(s.holes.slice(18 - n).map((h) => h.net));
-
 function rank(list, cmp) {
   list.sort(cmp);
   list.forEach((x, i) => { x.pos = i && cmp(list[i - 1], x) === 0 ? list[i - 1].pos : i + 1; });
   return list;
 }
 
+// Los empatados comparten el puesto: el primero se define en la cancha, por muerte súbita.
 function rankPlayers(stats, finished) {
-  // Durante la partida los empatados comparten el puesto. Se desempata cuando todos completaron los 18 o el admin la termina.
-  const over = finished || stats.every((s) => s.complete);
-  const cmp = (a, b) => {
-    if (a.netRel !== b.netRel) return a.netRel - b.netRel;
-    if (a.complete !== b.complete) return finished ? b.complete - a.complete : 0;
-    if (a.complete && over) {
-      for (const n of LAST) {
-        const d = tail(a, n) - tail(b, n);
-        if (d) return d;
-      }
-    }
-    return 0;
-  };
+  const cmp = (a, b) => a.netRel - b.netRel || (finished ? b.complete - a.complete : 0);
   const started = rank(stats.filter((s) => s.played).map((s) => ({ ...s })), cmp);
   return [...started, ...stats.filter((s) => !s.played).map((s) => ({ ...s, pos: null }))];
 }
