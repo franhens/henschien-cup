@@ -45,12 +45,12 @@ function rank(list, cmp) {
 }
 
 function rankPlayers(stats, finished) {
-  // Mientras alguno de los empatados siga jugando, comparten el puesto. Se desempata cuando todos completan los 18.
-  const open = new Set(finished ? [] : stats.filter((s) => s.played && !s.complete).map((s) => s.netRel));
+  // Durante la partida los empatados comparten el puesto. Se desempata cuando todos completaron los 18 o el admin la termina.
+  const over = finished || stats.every((s) => s.complete);
   const cmp = (a, b) => {
     if (a.netRel !== b.netRel) return a.netRel - b.netRel;
     if (a.complete !== b.complete) return finished ? b.complete - a.complete : 0;
-    if (a.complete && !open.has(a.netRel)) {
+    if (a.complete && over) {
       for (const n of LAST) {
         const d = tail(a, n) - tail(b, n);
         if (d) return d;

@@ -50,11 +50,12 @@ test('desempate por últimos 6, por últimos 3 y, si siguen iguales, empate para
   assert.deepEqual(play([17], [14]), [['p2', 1], ['p1', 2]]);
   assert.deepEqual(play([18], [16]), [['p1', 1], ['p2', 1]]);
 });
-test('el desempate espera a que todos los empatados terminen los 18', () => {
+test('el desempate espera a que todos terminen los 18', () => {
   const s = mk([3]); const a = plus(0); a[0]++; const b = plus(0); b[17]++;
   const c = plus(0); c[1]++; c[17] = 0; // va igualado, le falta el 18
   s.scores = { p1: a, p2: b, p3: c };
   assert.deepEqual(compute(s).medal.map((m) => m.pos), [1, 1, 1]);
+  c[2] += 5; assert.deepEqual(compute(s).medal.map((m) => m.pos), [1, 1, 3]); c[2] -= 5; // aunque el que falta vaya lejos
   c[17] = course.par[17] + 1; // termina un golpe atrás: recién ahí se desempata
   assert.deepEqual(compute(s).medal.map((m) => [m.p.id, m.pos]), [['p1', 1], ['p2', 2], ['p3', 3]]);
   c[17] = 0; s.phase = 'done'; // cerrada la partida, el incompleto no frena el desempate
