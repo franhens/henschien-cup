@@ -87,7 +87,12 @@ function medalBoard(s, c) {
     <span class="who"><b>${esc(r.p.name)}</b><small>${thru(r)}, hcp ${hcpText(r.p.hcp)}</small></span>
     <span class="tot">${r.played ? r.net : ''}</span>
     <span class="rel ${r.played && r.netRel < 0 ? 'under' : ''}">${r.played ? rel(r.netRel) : '–'}</span></button></li>`).join('')}</ol></div>
-  <p class="note">Resultado contra el par con el handicap descontado hoyo a hoyo. Tocá un jugador para ver su tarjeta.</p>`;
+  <section class="rules"><h2>Reglas de la copa</h2><ul>
+    <li><b>Sin lie mejorado.</b> La bola se juega como está.</li>
+    <li><b>Máximo ${MAX_GROSS} golpes por hoyo.</b> Si llegás a ${MAX_GROSS}, levantá la pelota y anotá ${MAX_GROSS}.</li>
+    <li><b>Bola perdida.</b> Dropeá en el medio del fairway, a la altura de donde se cree que está la bola, con 2 golpes de penalidad.</li>
+    <li><b>Bola fuera de límites.</b> Si la encontrás fuera de límites, dropeá en el medio del fairway, con 2 golpes de penalidad.</li>
+    <li><b>Anotá siempre el gross.</b> Son los golpes reales: la app descuenta el handicap.</li></ul></section>`;
 }
 
 // Dibujos de los concursos: un solo color (blanco) con distintas transparencias sobre el fondo de la tarjeta.
