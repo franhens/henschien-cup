@@ -70,6 +70,8 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .board .rel{height:40px;display:grid;place-items:center;border-radius:12px;background:var(--ice);font:800 20px var(--font)}
 .board .under{background:var(--red);color:#fff}
 
+.tee{margin-left:8px;font-size:.8em;font-weight:500;opacity:.8}
+
 /* Winners */
 .prizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}
 .prize{display:flex;flex-direction:column;padding:14px;border:2px solid var(--line);border-radius:18px}

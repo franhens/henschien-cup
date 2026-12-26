@@ -12,6 +12,8 @@ const linesOf = (s) => [...new Set(s.players.map((p) => p.line))].sort((a, b) =>
 const ui = { hole: null, holeKey: '', line: 0 };
 const canScore = (line) => me.role === 'admin' || (me.role === 'score' && me.line === line);
 const LINES = [1, 2, 3];
+const TEE = { 1: '7:30', 2: '7:40', 3: '7:50' }; // horario de salida de cada línea
+const tee = (l) => `<small class="tee">${TEE[l]} hs</small>`;
 const TABS = [['medal', 'Medal'], ['lineas', 'Scores'], ['premios', 'Winners']];
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -58,7 +60,7 @@ function board(s, tab) {
 }
 
 function lineup(s) {
-  return `<div class="pad lineup">${linesOf(s).map((l) => `<section class="line"><h3>Línea ${l}</h3><ul class="plain">
+  return `<div class="pad lineup">${linesOf(s).map((l) => `<section class="line"><h3>Línea ${l}${tee(l)}</h3><ul class="plain">
     ${s.players.filter((p) => p.line === l).map((p) => `<li><b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span></li>`).join('')}</ul></section>`).join('')}</div>`;
 }
 
@@ -72,7 +74,7 @@ function lineBoard(s, c) {
   ${linesOf(s).map((l) => {
     const ms = c.stats.filter((x) => x.p.line === l); const pars = s.course.par.slice(from, from + 9);
     const where = !open[l] ? 'Terminó' : ms.some((m) => m.played) ? `Hoyo ${open[l]}` : 'Sin salir';
-    return `<section class="linecard"><header><h2>Línea ${l}</h2><span>${where}</span></header>
+    return `<section class="linecard"><header><h2>Línea ${l}${tee(l)}</h2><span>${where}</span></header>
     <table><thead><tr><th>Hoyo</th>${pars.map((_, i) => `<th class="${from + i + 1 === open[l] && ms.some((m) => m.played) ? 'now' : ''}">${from + i + 1}</th>`).join('')}<th>Tot</th></tr>
     <tr class="par"><th>Par</th>${pars.map((v) => `<td>${v}</td>`).join('')}<td>${pars.reduce((x, y) => x + y)}</td></tr></thead>
     <tbody>${ms.map((m) => { const hs = m.holes.slice(from, from + 9); return `<tr><th><button data-do="card" data-v="${m.p.id}" aria-label="Ver la tarjeta de ${esc(m.p.name)}"><b>${esc(m.p.name)}</b></button></th>${hs.map((h) => `<td>${h.gross ? `<span class="mk ${mark(h.gross - h.par)}">${h.gross}</span>` : '<i>·</i>'}</td>`).join('')}<td><b>${total('gross', hs) || ''}</b></td></tr>`; }).join('')}</tbody></table></section>`;
@@ -119,7 +121,7 @@ function cardSheet(id) {
 /* ---------- Anotar ---------- */
 function pickLine(s) {
   return `${top('Marker')}<main class="pad"><p>Elegí tu línea. Cada una tiene su PIN y solo se puede anotar en la propia.</p>
-  ${LINES.map((l) => `<a class="pick" href="#/marker/${l}"><b>Línea ${l}</b><span>${s.players.filter((p) => p.line === l).map((p) => esc(p.name)).join(', ') || 'Todavía sin jugadores'}</span></a>`).join('')}</main>`;
+  ${LINES.map((l) => `<a class="pick" href="#/marker/${l}"><b>Línea ${l}${tee(l)}</b><span>${s.players.filter((p) => p.line === l).map((p) => esc(p.name)).join(', ') || 'Todavía sin jugadores'}</span></a>`).join('')}</main>`;
 }
 
 function scoring(s, line) {
@@ -198,7 +200,7 @@ function organizer(s) {
   <p class="status">${{ setup: 'Preparación: cargá los jugadores y comenzá cuando estén por salir.', live: 'La partida está en juego.', done: 'La partida terminó y los premios quedaron definidos.' }[s.phase]}</p>
   <div class="counts"><span>Jugadores <b>${s.players.length}</b></span></div>
   <button class="btn primary" data-do="player">Agregar jugador</button>
-  ${linesOf(s).map((l) => `<section class="line"><h3>Línea ${l}</h3><ul class="plain">${s.players.filter((p) => p.line === l).map((p) => `<li><button data-do="player" data-v="${p.id}"><b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span><u>Editar</u></button></li>`).join('')}</ul>
+  ${linesOf(s).map((l) => `<section class="line"><h3>Línea ${l}${tee(l)}</h3><ul class="plain">${s.players.filter((p) => p.line === l).map((p) => `<li><button data-do="player" data-v="${p.id}"><b>${esc(p.name)}</b><span>Hcp ${hcpText(p.hcp)}</span><u>Editar</u></button></li>`).join('')}</ul>
     </section>`).join('')}
   <section class="line"><h3>Compartir</h3>
   <p>Es el mismo link para todos. Quien lo abre puede ver todo, sin PIN.${db.markerPins ? ` Los que anotan tocan Marker, eligen su línea y ponen su PIN: ${db.markerPins.map((p, i) => `línea ${i + 1}, <b>${p}</b>`).join('; ')}.` : ''}</p>
