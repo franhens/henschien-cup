@@ -32,7 +32,7 @@ Para ensayar antes: cargá scores de prueba y después usá **Borrar resultados 
 - Tope de 10 golpes por hoyo: quien llega a 10 levanta la pelota, anota 10 y sigue en el próximo.
 - Sin lie mejorado.
 - Bola perdida: dropeo en el medio del fairway, a la altura de donde se cree que está, con 2 golpes de penalidad.
-- Bola fuera de límites: dropeo en el medio del fairway, con 2 golpes de penalidad.
+- Bola fuera de límites: dropeo en el medio del fairway, a la altura de donde salió, con 2 golpes de penalidad.
 - Se anota siempre el gross.
 - Long drive (hoyo 5) y best approach (hoyo 16) son premios individuales.
 - Empates: mejor neto de la vuelta, de los últimos 6 y de los últimos 3 hoyos. Si siguen iguales, la app muestra el empate y se juega un hoyo de desempate.

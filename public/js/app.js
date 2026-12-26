@@ -91,7 +91,7 @@ function medalBoard(s, c) {
     <li><b>Sin lie mejorado.</b> La bola se juega como está.</li>
     <li><b>Máximo ${MAX_GROSS} golpes por hoyo.</b> Si llegás a ${MAX_GROSS}, levantá la pelota y anotá ${MAX_GROSS}.</li>
     <li><b>Bola perdida.</b> Dropeá en el medio del fairway, a la altura de donde se cree que está la bola, con 2 golpes de penalidad.</li>
-    <li><b>Bola fuera de límites.</b> Si la encontrás fuera de límites, dropeá en el medio del fairway, con 2 golpes de penalidad.</li>
+    <li><b>Bola fuera de límites.</b> Si la encontrás afuera, no vuelvas a pegar desde el lugar anterior: para agilizar, dropeá en el medio del fairway, a la altura de donde salió, con 2 golpes de penalidad.</li>
     <li><b>Anotá siempre el gross.</b> Son los golpes reales: la app descuenta el handicap.</li>
     <li><b>Empate en el primer puesto.</b> Se define cuando todos terminan los 18 hoyos. Gana el mejor neto de la vuelta (hoyos 10 al 18). Si sigue el empate, el de los últimos 6 hoyos y después el de los últimos 3. Si siguen iguales, se juega un hoyo de desempate.</li></ul></section>`;
 }
