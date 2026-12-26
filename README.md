@@ -1,6 +1,6 @@
 # Henschien Cup
 
-Resultados en vivo para la copa: medal neto, equipos por puntos, mejor gross, long drive (hoyo 5) y best approach (hoyo 16).
+Resultados en vivo para la copa: medal neto, mejor gross, long drive (hoyo 5) y best approach (hoyo 16).
 
 ## Publicar en Netlify
 1. En Netlify: **Add new project > Import an existing project > GitHub** y elegí este repositorio.
@@ -17,10 +17,10 @@ Si te olvidás del PIN, creá en Netlify la variable de entorno `ADMIN_PIN` con 
 | Marker | Botón Marker, su línea y el PIN de esa línea | Anotar solo en su línea |
 | Admin | Botón Admin, PIN propio | Todo |
 
-Los PIN de los markers están en `netlify/lib/core.mjs` (`MARKER_PINS`).
+Los PIN iniciales de los markers (`MARKER_PINS`, en `netlify/lib/core.mjs`) son públicos: cambialos antes de la copa en **Admin > Cambiar los PIN y cerrar sesiones**. Los nuevos quedan en la base de datos y se cierran todas las sesiones abiertas.
 
 ## El día de la copa
-1. **Admin > Agregar jugador**: nombre, handicap de juego, línea y equipo.
+1. **Admin > Agregar jugador**: nombre, handicap de juego y línea.
 2. **Revisar la tarjeta de la cancha** contra la tarjeta oficial.
 3. Mandá el link a todos. Los markers entran con su PIN, con señal, antes de salir.
 4. **Comenzar la partida**. Al final, **Terminar la partida**.
@@ -28,10 +28,9 @@ Los PIN de los markers están en `netlify/lib/core.mjs` (`MARKER_PINS`).
 Para ensayar antes: cargá scores de prueba y después usá **Borrar resultados y volver a preparar** (conserva los jugadores).
 
 ## Reglas
-- Puntos netos por hoyo: águila 3, birdie 2, par 1, bogey 0, doble o más -1 (albatros 4).
-- Máximo 12 golpes por hoyo; quien levanta anota 12.
-- Un equipo con menos jugadores se lleva a su equivalente del equipo más grande. Después se suman los premios.
-- Long drive y best approach: 2 puntos cada uno para el equipo.
+- Se juega solo Medal: gana el menor neto (golpes menos handicap) en los 18 hoyos.
+- Tope de 10 golpes por hoyo: quien llega a 10 levanta la pelota, anota 10 y sigue en el próximo.
+- Long drive (hoyo 5) y best approach (hoyo 16) son premios individuales.
 - Mejor gross: menos golpes, sin handicap. Lo puede ganar el mismo que gana la medal.
 - Empates: últimos 9, 6, 3 y el hoyo 18.
 

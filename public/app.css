@@ -36,7 +36,7 @@ a{color:var(--navy)}
 .session svg{width:18px;height:18px}
 @media(min-width:700px) and (min-height:560px){.cover{background-color:var(--navy);background-position:50% 0;background-size:auto 100%}.cover>*{max-width:56dvh}.cover h1{font-size:min(68px,8.6dvh)}}
 
-.tabs{display:grid;grid-template-columns:38px repeat(4,auto);gap:2px;align-items:center;background:var(--navy);position:sticky;top:0;z-index:2;padding:calc(8px + env(safe-area-inset-top)) 10px 8px 6px}
+.tabs{display:grid;grid-template-columns:38px repeat(3,1fr);gap:2px;align-items:center;background:var(--navy);position:sticky;top:0;z-index:2;padding:calc(8px + env(safe-area-inset-top)) 10px 8px 6px}
 .tabs a{height:42px;padding:0 4px;display:grid;place-items:center;border-radius:21px;text-decoration:none;color:#fff;font-weight:700;font-size:clamp(13px,3.9vw,16px)}
 .tabs [aria-current]{background:#fff;color:var(--navy)}
 .tabs a:focus-visible{outline-color:#fff;outline-offset:2px}
@@ -69,27 +69,6 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .board .rel{height:40px;display:grid;place-items:center;border-radius:12px;background:var(--ice);font:800 20px var(--font)}
 .board .under{background:var(--red);color:#fff}
 
-.chip{display:inline-block;flex:none;width:12px;height:12px;border-radius:50%;background:var(--navy)}
-.chip.rojo{background:var(--red)}
-
-/* Equipos: dos columnas, una por equipo */
-.duel{margin:12px 12px 0;padding:20px 16px 18px;border-radius:18px;text-align:center;color:#fff;background:var(--navy)}
-.duel.rojo{background:var(--red)}.duel.tie{background:var(--ice);color:var(--navy)}
-.duel span{display:block;font-size:17px;font-weight:600}
-.duel b{display:block;font:900 clamp(34px,11.5vw,46px)/1.15 var(--font)}
-.duel p{margin-top:4px;font-size:15.5px}
-.teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 12px 0;align-items:start}
-.team{border:2px solid var(--navy);border-radius:18px;overflow:hidden}.team.rojo{border-color:var(--red)}
-.team header{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;color:#fff;background:var(--navy)}.team.rojo header{background:var(--red)}
-.team h2{font-size:18px}.team strong{font:900 clamp(24px,7.6vw,30px)/1.45 var(--font)}
-.team li+li{border-top:1px solid var(--line)}
-.team li button,.team .extra{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:54px;padding:6px 14px}
-.team li button:focus-visible{outline-offset:-4px}
-.team li span{min-width:0}.team li b{display:block;font-size:16px;font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.team li small{display:block;font-size:13px;color:var(--soft)}
-.team li em{flex:none;font:800 21px var(--font)}
-.team .extra{background:var(--ice)}.team .extra b{font-size:14px;font-weight:600;white-space:normal}.team .extra em{font-size:18px}
-
 /* Winners */
 .prizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}
 .prize{display:flex;flex-direction:column;padding:14px;border:2px solid var(--line);border-radius:18px}
@@ -100,8 +79,8 @@ svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-wi
 .prize .detail{margin:3px 0 12px;font-size:14.5px;line-height:1.35}
 .status{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;height:28px;margin-top:auto;padding:0 11px;border-radius:14px;background:var(--ice);font-size:13px;font-weight:600}
 .status svg{width:14px;height:14px;stroke-width:3}.status.firm{background:var(--red);color:#fff}
+.prize.full{grid-column:1/-1}
 .prize.wide{grid-column:1/-1;padding:18px;border:0;background:var(--navy);color:#fff}
-.prize .big .chip{width:14px;height:14px;margin-right:8px}
 .prize.wide header{color:inherit}.prize.wide header svg{background:#fff}.prize.wide h2{font-size:17px}
 .prize.wide .big{font-size:38px;font-weight:900;line-height:1.1}.prize.wide.many .big{font-size:29px;line-height:1.2}.prize.wide .none{font-size:20px;color:inherit}.prize.wide .detail{font-size:16px}
 .prize.wide .status{background:#fff;color:var(--navy)}
@@ -119,7 +98,7 @@ form label,legend{font-weight:600}
 form>label{display:block;margin:14px 0 6px}
 input:not([type=radio]){display:block;width:100%;height:54px;margin-top:6px;padding:0 14px;border:2px solid var(--navy);background:#fff;font-size:20px}
 fieldset{margin:16px 0}
-.opts{display:grid;gap:8px;margin-top:8px}.opts.two{grid-template-columns:repeat(2,1fr)}.opts.three{grid-template-columns:repeat(3,1fr)}
+.opts{display:grid;gap:8px;margin-top:8px}.opts.three{grid-template-columns:repeat(3,1fr)}
 .opts label{position:relative}.opts input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}
 .opts span{display:flex;gap:8px;align-items:center;justify-content:center;min-height:54px;border:2px solid var(--line);font-size:18px}
 .opts input:checked+span{border-color:var(--navy);background:var(--ice);box-shadow:inset 0 0 0 2px var(--navy)}
@@ -169,7 +148,7 @@ fieldset{margin:16px 0}
 .linecard thead .now{color:#fff;background:var(--red);border-radius:9px}
 .linecard tbody tr{border-top:1px solid var(--line)}.linecard td i{color:var(--line);font-style:normal}
 .linecard th button{display:flex;align-items:center;gap:6px;width:100%;min-height:46px}.linecard th b{min-width:0;font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.linecard .chip{width:9px;height:9px}.linecard td b{font-weight:800}
+.linecard td b{font-weight:800}
 .linecard .mk,.key .mk{width:min(25px,6.9vw);height:min(25px,6.9vw)}
 .key{display:flex;flex-wrap:wrap;gap:8px 14px;padding:4px 18px 0;font-size:13px;color:var(--soft)}.key span{display:flex;align-items:center;gap:6px}.key i{font-style:normal;font-size:13px}
 
@@ -181,9 +160,9 @@ fieldset{margin:16px 0}
 .panel>p{margin:6px 0 12px}.panel .note{padding:0}
 .x{position:absolute;right:8px;top:8px;width:50px;height:50px;font-size:34px;line-height:1;text-align:center}
 .link{user-select:all;overflow-wrap:anywhere;font-weight:600}
-.padgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.padgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
 .padgrid button{height:76px;text-align:center;border:2px solid var(--line)}
-.padgrid b{display:block;font:800 25px/1.2 var(--font)}.padgrid small{display:block;height:18px;font-size:12.5px;color:var(--soft)}
+.padgrid b{display:block;font:800 25px/1.2 var(--font)}.padgrid small{display:block;height:18px;font-size:11.5px;white-space:nowrap;color:var(--soft)}
 .padgrid .par{border-color:var(--navy);background:var(--ice)}
 .padgrid [aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}.padgrid [aria-pressed=true] small{color:#fff}
 .card{width:100%;border-collapse:collapse;margin-bottom:14px;font-variant-numeric:tabular-nums}

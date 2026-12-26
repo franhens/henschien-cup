@@ -2,7 +2,7 @@
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 
-export const db = { server: load('hc-state', null), queue: load('hc-queue', []), online: true, sending: false, markerPins: null, hasAdmin: null, error: '' };
+export const db = { server: load('hc-state', null), queue: load('hc-queue', []), online: true, sending: false, markerPins: null, envAdmin: false, hasAdmin: null, error: '' };
 // Quién usa este teléfono. Sin role: solo mira.
 export const me = load('hc-me', { key: null, role: null, line: null });
 function setMe(key, role, line = null) { me.key = key; me.role = role; me.line = line; save('hc-me', me); }
@@ -27,7 +27,7 @@ async function call(body, key = me.key) {
     throw Object.assign(new Error('Sin conexión. Probá de nuevo cuando vuelva la señal.'), { offline: true });
   } finally { clearTimeout(timer); }
 }
-function take(d) { db.server = d.state; save('hc-state', d.state); db.hasAdmin = d.hasAdmin; if (d.markerPins) db.markerPins = d.markerPins; }
+function take(d) { db.server = d.state; save('hc-state', d.state); db.hasAdmin = d.hasAdmin; if (d.markerPins) { db.markerPins = d.markerPins; db.envAdmin = d.envAdmin; } }
 
 // Lo que se muestra: lo del servidor más lo anotado en este teléfono que todavía no salió.
 export function view() {
@@ -65,7 +65,7 @@ export function record(line, op) {
 export async function flush() {
   if (db.sending || !db.queue.length) return;
   db.sending = true;
-  const { key } = db.queue[0];
+  const { key } = db.queue.find((x) => x.key === me.key) ?? db.queue[0];
   const batch = db.queue.filter((x) => x.key === key).slice(0, 200);
   let again = false;
   try {
@@ -104,11 +104,20 @@ export async function createAdmin(pin) {
   const r = await call({ setupPin: pin }, null);
   seq++; setMe(pin, r.role); take(r); emit();
 }
+// Lo anotado sin señal con un PIN que cambió sale con el nuevo, si alcanza para esa línea.
+function rekey(key, role, line) {
+  db.queue.forEach((x) => { if (role === 'admin' || x.line === line) x.key = key; });
+  save('hc-queue', db.queue);
+}
+export async function changePins(markers, pin) {
+  await admin([{ type: 'pins', markers, admin: pin }]);
+  seq++; setMe(pin, 'admin'); rekey(pin, 'admin'); emit(); flush();
+}
 export async function login(key, wanted) {
   const r = await call(null, key);
   // wanted: 'admin' o el número de línea.
   if (r.role !== 'admin' && r.line !== wanted) throw new Error(`Ese es el PIN de la línea ${r.line}.`);
-  seq++; db.error = ''; setMe(key, r.role, r.line); take(r); emit();
+  seq++; db.error = ''; setMe(key, r.role, r.line); rekey(key, r.role, r.line); take(r); emit(); flush();
 }
 
 const tick = () => { if (!document.hidden) { flush(); refresh(); } };

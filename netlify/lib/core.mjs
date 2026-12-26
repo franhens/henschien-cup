@@ -2,9 +2,9 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const PAR = [4, 3, 4, 4, 5, 5, 3, 4, 4, 5, 4, 3, 4, 4, 5, 3, 4, 4];
 const SI = [1, 13, 17, 11, 7, 9, 15, 3, 5, 18, 10, 14, 12, 6, 2, 16, 8, 4];
-const TEAMS = ['azul', 'rojo'];
 const MAX_LINES = 3;
 const MAX_PLAYERS = 24;
+const MAX_GROSS = 10; // igual que en public/js/scoring.js
 
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -18,7 +18,8 @@ const same = (a, b) => {
   return timingSafeEqual(x, y);
 };
 
-// PIN del marker de cada línea (1, 2 y 3). Solo sirve para anotar en esa línea.
+// PIN inicial del marker de cada línea (1, 2 y 3). Solo sirve para anotar en esa línea.
+// Dejan de valer apenas el admin los cambia desde la app (quedan en la base, no en el código).
 export const MARKER_PINS = ['123', '456', '789'];
 
 export function initial() {
@@ -33,12 +34,12 @@ export function publicView(s) {
   const scores = {};
   for (const p of s.players) {
     const row = Array(18).fill(0);
-    for (const [h, c] of Object.entries(s.scores[p.id] || {})) row[h - 1] = c.g;
+    for (const [h, c] of Object.entries(s.scores[p.id] || {})) row[h - 1] = Math.min(c.g, MAX_GROSS);
     scores[p.id] = row;
   }
   return {
     gid: s.gid, phase: s.phase, course: s.course,
-    players: s.players, scores, ld: s.ld, ba: s.ba,
+    players: s.players.map(({ id, name, hcp, line }) => ({ id, name, hcp, line })), scores, ld: s.ld, ba: s.ba,
   };
 }
 
@@ -48,10 +49,12 @@ export function whoIs(s, key, envPin) {
   if (!k) return { role: 'view' };
   if (envPin && same(k, envPin)) return { role: 'admin' };
   if (s?.admin && same(hash(s.admin.salt, k), s.admin.hash)) return { role: 'admin' };
-  const i = MARKER_PINS.findIndex((p) => same(k, p));
+  const i = markerPins(s).findIndex((p) => same(k, p));
   if (i >= 0) return { role: 'score', line: i + 1 };
   fail(401, 'Ese PIN no es correcto.');
 }
+
+const markerPins = (s) => s?.markerPins ?? MARKER_PINS;
 
 const int = (v, lo, hi, msg) => {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < lo || v > hi) fail(400, msg);
@@ -61,9 +64,8 @@ const int = (v, lo, hi, msg) => {
 function cleanPlayer(d) {
   const name = String(d?.name ?? '').trim().slice(0, 30);
   if (!name) fail(400, 'Falta el nombre.');
-  if (!TEAMS.includes(d.team)) fail(400, 'Elegí el equipo.');
   return {
-    name, team: d.team,
+    name,
     hcp: int(d.hcp, -10, 54, 'El handicap tiene que ser un número entero, hasta 54.'),
     line: int(d.line, 1, MAX_LINES, 'Elegí la línea.'),
   };
@@ -102,6 +104,17 @@ export function apply(s, op, who, now = Date.now()) {
       s.course = { par: [...par], si: [...si] };
       return;
     }
+    case 'pins': { // PIN nuevos para todos: los anteriores dejan de valer y esos teléfonos se desloguean
+      const pins = [...(Array.isArray(op.markers) ? op.markers : []), op.admin].map((p) => String(p ?? ''));
+      if (pins.length !== MAX_LINES + 1) fail(400, 'Faltan PIN.');
+      if (!pins.every((p) => /^\d{6,10}$/.test(p))) fail(400, 'Cada PIN tiene que tener entre 6 y 10 números.');
+      if (new Set(pins).size !== pins.length) fail(400, 'Los PIN tienen que ser todos distintos.');
+      if (pins.some((p) => markerPins(s).some((x) => same(x, p)) || (s.admin && same(hash(s.admin.salt, p), s.admin.hash)))) fail(400, 'Hay un PIN que ya se usaba. Elegí uno nuevo.');
+      const salt = uid();
+      s.markerPins = pins.slice(0, MAX_LINES);
+      s.admin = { salt, hash: hash(salt, pins[MAX_LINES]) };
+      return;
+    }
     case 'phase':
       if (!['setup', 'live', 'done'].includes(op.phase)) fail(400, 'Estado inválido.');
       if (op.phase === 'live' && !s.players.length) fail(400, 'Primero cargá los jugadores.');
@@ -128,7 +141,7 @@ function play(s, op, who, now) {
     const p = s.players.find((x) => x.id === op.p) || fail(404, 'Ese jugador ya no está.');
     mine(p.line);
     const h = int(op.hole, 1, 18, 'Hoyo inválido.');
-    if (op.g !== null) int(op.g, 1, 12, 'El score va de 1 a 12.');
+    if (op.g !== null) int(op.g, 1, MAX_GROSS, `El score va de 1 a ${MAX_GROSS}.`);
     const row = (s.scores[p.id] ??= {});
     const t = stamp(row[h]?.t);
     if (row[h] && row[h].t > t) return;
@@ -154,7 +167,7 @@ function play(s, op, who, now) {
 // store: { read() -> estado|null, update(fn) -> resultado de fn }
 // update entrega el estado con la fila bloqueada: dos líneas nunca se pisan.
 export async function handle(store, req, envPin) {
-  const reply = (s, who) => ({ ...who, hasAdmin: !!(s.admin || envPin), state: publicView(s), ...(who.role === 'admin' ? { markerPins: MARKER_PINS } : {}) });
+  const reply = (s, who) => ({ ...who, hasAdmin: !!(s.admin || envPin), state: publicView(s), ...(who.role === 'admin' ? { markerPins: markerPins(s), envAdmin: !!envPin } : {}) });
   if (req.method === 'GET') {
     const s = await store.read();
     return reply(s ?? initial(), whoIs(s, req.key, envPin));
