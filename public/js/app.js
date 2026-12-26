@@ -3,7 +3,6 @@ import { db, me, view, onChange, record, admin, createAdmin, changePins, login, 
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const names = (a) => a.map((s) => esc(s.p.name)).join(' / ');
 const meters = (cm) => `${(cm / 100).toLocaleString('es-AR', { minimumFractionDigits: 2 })} m`;
 const thru = (s) => (s.complete ? 'Terminó' : s.played ? `${s.played} hoyo${s.played > 1 ? 's' : ''}` : 'Sin salir');
 const hcpText = (h) => (h < 0 ? `+${-h}` : h);
@@ -14,7 +13,7 @@ const canScore = (line) => me.role === 'admin' || (me.role === 'score' && me.lin
 const LINES = [1, 2, 3];
 const TEE = { 1: '7:30', 2: '7:40', 3: '7:50' }; // horario de salida de cada línea
 const tee = (l) => `<small class="tee">${TEE[l]} hs</small>`;
-const TABS = [['medal', 'Medal'], ['lineas', 'Scores'], ['premios', 'Winners']];
+const TABS = [['medal', 'Medal'], ['lineas', 'Scores'], ['premios', 'Contest']];
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const I = {
@@ -22,8 +21,6 @@ const I = {
   ok: icon('<path d="m4.5 12.5 5 5 10-11"/>'), up: icon('<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>'),
   off: icon('<path d="M4 4l16 16M4.5 9.5A12 12 0 0 1 8 7.4M12 6.5a12 12 0 0 1 7.5 3M8 13.6a6 6 0 0 1 2.6-1.4M12 18h.01"/>'),
   out: icon('<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>'),
-  medal: icon('<circle cx="12" cy="15" r="5"/><path d="M8.500 11 6 4M15.500 11 18 4M10 4l2 5 2-5"/>'),
-  drive: icon('<path d="M3 18C7 8 13 6 20 7M16 3.500 20.500 7 17 11"/><circle cx="4" cy="19" r="1.500"/>'), pin: icon('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/>'),
   pen: icon('<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>'),
 };
 const homeLink = `<a href="#/" aria-label="Inicio">${I.home}</a>`;
@@ -93,15 +90,30 @@ function medalBoard(s, c) {
   <p class="note">Resultado contra el par con el handicap descontado hoyo a hoyo. Tocá un jugador para ver su tarjeta.</p>`;
 }
 
+// Dibujos de los concursos: un solo color (blanco) con distintas transparencias sobre el fondo de la tarjeta.
+const pine = (x, y, h) => `<path d="M${x} ${y - h}l${h * 0.3} ${h * 0.5}h-${h * 0.13}l${h * 0.22} ${h * 0.36}h-${h * 0.78}l${h * 0.22}-${h * 0.36}h-${h * 0.13}zM${x - h * 0.04} ${y - h * 0.15}h${h * 0.08}v${h * 0.15}h-${h * 0.08}z"/>`;
+const scene = (d) => `<svg class="scene" viewBox="0 0 360 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${d}</svg>`;
+const ART = {
+  ld: scene(`<path opacity=".07" d="M0 238C60 214 110 226 170 218S300 206 360 226V380H0z"/><path opacity=".07" d="M0 250C90 240 250 240 360 248V380H0z"/>
+    <g opacity=".17">${pine(22, 272, 62)}${pine(58, 262, 46)}${pine(92, 256, 34)}${pine(120, 252, 24)}${pine(342, 280, 70)}${pine(306, 266, 50)}${pine(276, 257, 34)}</g>
+    <path opacity=".2" d="M34 380C96 330 196 322 184 288 178 270 206 262 212 248H240C244 262 226 270 240 288 268 322 262 346 304 380z"/>
+    <path opacity=".12" d="M34 380C54 364 76 353 97 344H266C274 354 285 366 304 380zM147 322C165 313 178 304 184 294H244C251 304 257 313 260 322zM187 276C192 270 200 266 205 260H235C233 266 232 271 234 276z"/>
+    <path opacity=".45" d="M128 302c10-9 34-9 38-1s-12 11-22 9-22-1-16-8zM262 288c8-6 26-5 28 1s-10 8-17 6-16-2-11-7z"/>
+    <path class="fly" d="M150 344C146 214 208 176 225 256"/><path fill="none" stroke="#fff" stroke-width="2.500" d="M234 262v-34"/><path d="M234 228l17 6-17 6z"/><ellipse cx="225" cy="261" rx="9" ry="2.500" opacity=".35"/><circle cx="225" cy="258" r="3.500"/>
+    <path opacity=".8" d="M144 357h12l-4 5v11h-4v-11z"/><circle cx="150" cy="349" r="8.500"/>`),
+  ba: scene(`<path opacity=".07" d="M0 232C70 206 130 224 200 212S310 208 360 220V380H0z"/><path opacity=".07" d="M0 262C90 244 260 244 360 258V380H0z"/>
+    <g opacity=".17">${pine(20, 268, 58)}${pine(54, 259, 42)}${pine(296, 260, 46)}${pine(332, 270, 64)}${pine(266, 253, 30)}</g>
+    <ellipse cx="184" cy="318" rx="168" ry="50" opacity=".1"/><ellipse cx="184" cy="315" rx="140" ry="38" opacity=".2"/><path opacity=".1" d="M92 286C130 276 160 277 184 277L150 353C110 350 74 340 56 330zM232 279C262 282 296 292 312 303L262 347C240 351 214 353 196 353z"/>
+    <path opacity=".45" d="M18 330c8-13 44-15 50-3s-12 17-28 15-28-3-22-12zM282 268c10-7 38-6 41 2s-14 10-25 8-22-4-16-10z"/>
+    <path class="fly" d="M-6 318C40 214 120 208 150 312"/><path class="gap" d="M160 320L212 311"/>
+    <ellipse cx="220" cy="310" rx="8" ry="3" opacity=".9"/><path fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" d="M220 309V206"/><path d="M221 206c14-6 22 6 40 0v26c-18 6-26-6-40 0z"/>
+    <ellipse cx="152" cy="325" rx="10" ry="2.500" opacity=".3"/><circle cx="152" cy="319" r="6.500"/>`),
+};
 function prizeBoard(s, c) {
-  const status = (firm, who) => `<span class="status ${firm ? 'firm' : ''}">${firm ? `${I.ok}Definido` : who.includes(' / ') ? 'Van ganando' : 'Va ganando'}</span>`;
-  const card = (cls, ic, title, who, detail, firm) => `<section class="prize ${cls}"><header>${ic}<h2>${title}</h2></header>
-    <p class="big ${who ? '' : 'none'}">${who || (firm ? 'Desierto' : 'Todavía nadie')}</p>${who ? `<p class="detail">${detail}</p>${status(firm, who)}` : ''}</section>`;
-  const m = c.medalLead[0];
-  return `<div class="prizes">
-  ${card(`wide ${c.medalLead.length > 1 ? 'many' : ''}`, I.medal, 'Medal', names(c.medalLead), m && `Neto ${m.net} (${rel(m.netRel)})`, c.finished)}
-  ${card('', I.drive, `Long drive<small>Hoyo ${HOLE_LD}</small>`, c.ld.player && esc(c.ld.player.name), 'La última marca en el fairway', c.ld.firm)}
-  ${card('', I.pin, `Best approach<small>Hoyo ${HOLE_BA}</small>`, c.ba.player && esc(c.ba.player.name), c.ba.player && meters(c.ba.cm), c.ba.firm)}</div>`;
+  const card = (k, title, hole, x, detail) => `<section class="contest ${k}">${ART[k]}<header><h2>${title}</h2><span>Hoyo ${hole}</span></header>
+    <p class="big ${x.player ? '' : 'none'}">${x.player ? esc(x.player.name) : x.firm ? 'Desierto' : 'Todavía nadie'}</p>
+    ${x.player ? `<p class="detail">${detail ? `<b>${detail}</b>` : ''}<span class="status">${x.firm ? `${I.ok}Definido` : 'Va ganando'}</span></p>` : ''}</section>`;
+  return `<div class="contests">${card('ld', 'Long drive', HOLE_LD, c.ld)}${card('ba', 'Best approach', HOLE_BA, c.ba, c.ba.player && meters(c.ba.cm))}</div>`;
 }
 
 const mark = (d) => (d <= -2 ? 'eagle' : d === -1 ? 'birdie' : d === 1 ? 'bogey' : d >= 2 ? 'double' : '');
