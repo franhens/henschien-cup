@@ -41,6 +41,15 @@ test('desempate por últimos 9', () => {
   s.scores = { p1: b, p2: a, p3: plus(2) };
   assert.deepEqual(compute(s).medal.map((m) => [m.p.id, m.pos]), [['p2', 1], ['p1', 2], ['p3', 3]]);
 });
+test('desempate por últimos 6, por últimos 3 y, si siguen iguales, empate para el hoyo de desempate', () => {
+  const play = (x, y) => { // x e y: hoyos donde cada uno hizo un golpe de más
+    const s = mk([2]); const [a, b] = [x, y].map((hs) => { const r = plus(0); hs.forEach((h) => { r[h - 1]++; }); return r; });
+    s.scores = { p1: a, p2: b }; return compute(s).medal.map((m) => [m.p.id, m.pos]);
+  };
+  assert.deepEqual(play([14], [11]), [['p2', 1], ['p1', 2]]);
+  assert.deepEqual(play([17], [14]), [['p2', 1], ['p1', 2]]);
+  assert.deepEqual(play([18], [16]), [['p1', 1], ['p2', 1]]);
+});
 test('servidor: cada marker solo en su línea, tope 10 y anotaciones viejas', () => {
   const s = initial(); const admin = { role: 'admin' }; const m1 = { role: 'score', line: 1 }; const m2 = { role: 'score', line: 2 }; const view = { role: 'view' };
   apply(s, { type: 'player', player: { name: 'Ana', hcp: 18, line: 1 } }, admin);

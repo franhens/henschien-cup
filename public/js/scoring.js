@@ -34,8 +34,8 @@ export function playerStats(p, state) {
   };
 }
 
-// Desempate: últimos 9, 6, 3 y el 18.
-const LAST = [9, 6, 3, 1];
+// Desempate: la vuelta, los últimos 6 y los últimos 3. Si siguen iguales comparten el puesto y se define en la cancha.
+const LAST = [9, 6, 3];
 const tail = (s, n) => sum(s.holes.slice(18 - n).map((h) => h.net));
 
 function rank(list, cmp) {
